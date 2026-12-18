@@ -3,7 +3,8 @@ import {
   POB_ENGINE_TARGET,
   RATES_TTL_MS,
   RUNTIME_TYPES,
-  STORAGE_KEYS
+  STORAGE_KEYS,
+  normalizeDisplayMode
 } from '../core/protocol.js';
 import {
   isRateLimited,
@@ -72,7 +73,8 @@ async function getDictionary() {
 
 async function getSettings() {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.SETTINGS);
-  return { ...DEFAULT_SETTINGS, ...(stored[STORAGE_KEYS.SETTINGS] || {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...(stored[STORAGE_KEYS.SETTINGS] || {}) };
+  return { ...merged, displayMode: normalizeDisplayMode(merged.displayMode) };
 }
 
 async function getBookmarks() {
@@ -236,6 +238,12 @@ chrome.runtime.onInstalled.addListener(async () => {
   const toSet = {};
   if (!existing[STORAGE_KEYS.SETTINGS]) {
     toSet[STORAGE_KEYS.SETTINGS] = DEFAULT_SETTINGS;
+  } else {
+    const saved = existing[STORAGE_KEYS.SETTINGS];
+    const normalizedMode = normalizeDisplayMode(saved.displayMode);
+    if (saved.displayMode !== normalizedMode) {
+      toSet[STORAGE_KEYS.SETTINGS] = { ...saved, displayMode: normalizedMode };
+    }
   }
   if (!existing[STORAGE_KEYS.BOOKMARKS]) {
     toSet[STORAGE_KEYS.BOOKMARKS] = createDefaultBookmarksState();
@@ -307,6 +315,7 @@ async function handleMessage(message) {
     case RUNTIME_TYPES.SAVE_SETTINGS: {
       const current = await getSettings();
       const next = { ...current, ...(message.settings || {}) };
+      next.displayMode = normalizeDisplayMode(next.displayMode);
       await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
       return { ok: true, settings: next };
     }

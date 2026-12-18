@@ -101,7 +101,7 @@ test('formatCategoryGroupLabel folds common sets, translates zh/en, and truncate
     formatCategoryGroupLabel(
       ['armour.towershield', 'armour.targe', 'armour.crestshield', 'armour.buckler'],
       dict,
-      'bilingual'
+      'zh'
     ),
     '盾牌'
   );
@@ -125,7 +125,7 @@ test('formatCategoryGroupLabel folds common sets, translates zh/en, and truncate
         'weapon.flail'
       ],
       dict,
-      'bilingual'
+      'zh'
     ),
     '單手近戰'
   );
@@ -133,7 +133,7 @@ test('formatCategoryGroupLabel folds common sets, translates zh/en, and truncate
     formatCategoryGroupLabel(
       ['armour.helmet', 'armour.chest', 'armour.gloves', 'armour.boots'],
       dict,
-      'bilingual'
+      'zh'
     ),
     '頭盔 / 胸甲 / 手套 等4類'
   );
@@ -411,10 +411,10 @@ test('patchStatFilterTiers shows flat or optgroup tiers by stat availability, na
   const physPct = addFilter('#% increased Physical Damage', { mutateType: 'explicit' });
   const pseudoRes = addFilter('+#% total to Fire Resistance', { mutateType: 'pseudo' });
 
-  // Simulate dom-patcher translation in bilingual mode before patching tiers
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchInputPlaceholders(root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  // Simulate dom-patcher translation in zh mode before patching tiers
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
+  patchInputPlaceholders(root, dict, { displayMode: 'zh' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'zh' });
 
   // When Any: multi-profile stat uses <optgroup>, single-profile stat is flat <option>, pseudo skipped
   const lifeSelect = life.row.querySelector('.poe2zh-tier-select');
@@ -439,8 +439,8 @@ test('patchStatFilterTiers shows flat or optgroup tiers by stat availability, na
   // Select Body Armour -> explicit Life narrows to flat Chest tiers without optgroup
   cat.single.textContent = 'Body Armour';
   cat.single.removeAttribute('data-poe2zh-ui-src');
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'zh' });
 
   assert.equal(lifeSelect.querySelectorAll('optgroup').length, 0);
   assert.equal(lifeSelect.children[1].textContent, 'T1 (225-250)');
@@ -458,22 +458,22 @@ test('patchStatFilterTiers shows flat or optgroup tiers by stat availability, na
   // Switch category to Ring -> updates dropdown options to Ring tiers
   cat.single.textContent = 'Ring';
   cat.single.removeAttribute('data-poe2zh-ui-src');
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'zh' });
   assert.equal(lifeSelect.children[1].textContent, 'T1 (120-139)');
 
   // Switch to tierless category (Any Gem) -> removes all tier selects
   cat.single.textContent = 'Any Gem';
   cat.single.removeAttribute('data-poe2zh-ui-src');
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'zh' });
   assert.equal(root.querySelectorAll('.poe2zh-tier-select').length, 0);
 
   // Switch back to Any -> restores grouped select, and selecting "" clears minInput
   cat.single.textContent = 'Any';
   cat.single.removeAttribute('data-poe2zh-ui-src');
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'zh' });
   const restoredLifeSelect = life.row.querySelector('.poe2zh-tier-select');
   assert.ok(restoredLifeSelect);
   assert.ok(restoredLifeSelect.querySelectorAll('optgroup').length > 1);
@@ -520,7 +520,7 @@ test('patchStatFilterTiers mounts .poe2zh-tier-wrap as sibling before min cell w
   row.appendChild(body);
   root.appendChild(row);
 
-  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, root, dict, { displayMode: 'zh' });
   patchStatFilterTiers(doc, root, dict);
 
   const wrap = row.querySelector('.poe2zh-tier-wrap');

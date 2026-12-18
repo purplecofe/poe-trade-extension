@@ -490,7 +490,7 @@ export function lookupStatTierGroups(statText, categoryFilter, dict) {
   return { groups };
 }
 
-export function formatCategoryGroupLabel(catIds, dict, displayMode = 'bilingual') {
+export function formatCategoryGroupLabel(catIds, dict, displayMode = 'zh') {
   if (!Array.isArray(catIds) || catIds.length === 0) return '';
   const meta = getCategoryMeta(dict);
   const orderOf = (catId) => meta?.byId.get(catId)?.order ?? Number.MAX_SAFE_INTEGER;

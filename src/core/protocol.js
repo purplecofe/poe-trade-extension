@@ -43,11 +43,15 @@ export const STORAGE_KEYS = {
 };
 
 export const DEFAULT_SETTINGS = {
-  displayMode: 'bilingual', // 'bilingual' | 'zh' | 'en'
+  displayMode: 'zh', // 'zh' | 'en'
   highlightEnabled: true,
   currencyEnabled: true,
   currencyTarget: 'dual' // 'dual' | 'exalted' | 'divine' | 'chaos'
 };
+
+export function normalizeDisplayMode(mode) {
+  return mode === 'en' ? 'en' : 'zh';
+}
 
 export const MAX_HISTORY_ITEMS = 100;
 export const RATES_TTL_MS = 15 * 60 * 1000;

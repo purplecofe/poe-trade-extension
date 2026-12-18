@@ -8,29 +8,11 @@
   margin-top: 1px;
 }
 
-html.poe2zh-mode-bilingual .poe2zh-mod-zh {
+html.poe2zh-mode-zh .poe2zh-mod-zh {
   display: block;
 }
 
-html.poe2zh-mode-zh [data-poe2zh-translated="1"][data-poe2zh-has-s-lc="1"] > .lc.s {
-  display: none;
-}
-
-html.poe2zh-mode-zh [data-poe2zh-translated="1"][data-poe2zh-has-lc="1"] > .lc {
-  display: none;
-}
-
-html.poe2zh-mode-zh [data-poe2zh-translated="1"]:not([data-poe2zh-has-lc="1"]):not([data-poe2zh-has-s-lc="1"]) {
-  font-size: 0;
-}
-
-html.poe2zh-mode-zh .poe2zh-mod-zh {
-  display: inline;
-  font-size: 13px;
-  color: inherit;
-}
-
-/* 物品名稱翻譯（雙顯/純中皆替換英文只顯示中文；原文模式恢復英文） */
+/* 物品名稱翻譯（中文模式替換英文只顯示中文；英文模式恢復英文） */
 .poe2zh-item-zh {
   display: none;
   color: inherit;
@@ -39,9 +21,9 @@ html.poe2zh-mode-zh .poe2zh-mod-zh {
   margin-left: 0;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) #trade .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .itemName[data-poe2zh-item-translated="1"] > .poe2zh-item-zh {
+html.poe2zh-mode-zh #trade .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
+html.poe2zh-mode-zh .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
+html.poe2zh-mode-zh .itemName[data-poe2zh-item-translated="1"] > .poe2zh-item-zh {
   display: inline !important;
   font-size: inherit;
   line-height: inherit;
@@ -57,7 +39,7 @@ html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .itemName[data-poe2zh-item-tran
   }
 }
 
-/* 靜態 UI 標籤、下拉選單、需求前綴與卡片底部數值（雙顯/純中皆僅顯示中文，原文模式恢復英文） */
+/* 靜態 UI 標籤、下拉選單、需求前綴與卡片底部數值（中文模式僅顯示中文；英文模式恢復英文） */
 .poe2zh-ui-zh,
 .poe2zh-add-zh,
 .poe2zh-req-zh {
@@ -67,7 +49,7 @@ html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .itemName[data-poe2zh-item-tran
   font-size: inherit;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .poe2zh-req-zh {
+html.poe2zh-mode-zh .poe2zh-req-zh {
   display: inline !important;
 }
 
@@ -75,12 +57,12 @@ html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .poe2zh-req-zh {
   content: none !important;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > :is(strong, b, mark, em) {
+html.poe2zh-mode-zh [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > :is(strong, b, mark, em) {
   display: none !important;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) #trade [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh,
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh {
+html.poe2zh-mode-zh #trade [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh,
+html.poe2zh-mode-zh [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh {
   display: inline !important;
   font-size: inherit;
   line-height: inherit;
@@ -88,18 +70,18 @@ html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-ui-pure="1"][data-
   color: inherit;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-ui-matched="1"]:not([data-poe2zh-ui-pure="1"]) > .poe2zh-ui-zh {
+html.poe2zh-mode-zh [data-poe2zh-ui-matched="1"]:not([data-poe2zh-ui-pure="1"]) > .poe2zh-ui-zh {
   display: inline !important;
   color: #b5b5b0;
   font-size: 0.9em;
   margin-left: 5px;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-optdiv-matched="1"] > span:not(.poe2zh-ui-zh) {
+html.poe2zh-mode-zh [data-poe2zh-optdiv-matched="1"] > span:not(.poe2zh-ui-zh) {
   display: none !important;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-optdiv-matched="1"] > .poe2zh-ui-zh {
+html.poe2zh-mode-zh [data-poe2zh-optdiv-matched="1"] > .poe2zh-ui-zh {
   display: inline !important;
   white-space: pre-line;
   color: inherit;
@@ -107,8 +89,8 @@ html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) [data-poe2zh-optdiv-matched="1"
   line-height: inherit;
 }
 
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) #trade .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh,
-html:is(.poe2zh-mode-bilingual, .poe2zh-mode-zh) .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh {
+html.poe2zh-mode-zh #trade .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh,
+html.poe2zh-mode-zh .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh {
   display: inline !important;
   color: inherit;
   font-size: inherit;

@@ -58,6 +58,9 @@ test('extension HTML has no inline scripts or inline event handlers, and JS has 
   const popupHtml = fs.readFileSync(path.join(DIST, 'popup', 'popup.html'), 'utf8');
   assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(popupHtml), false, 'Inline <script> found in popup.html');
   assert.equal(/\bon[a-z]+\s*=/i.test(popupHtml), false, 'Inline event handler found in popup.html');
+  assert.match(popupHtml, /data-mode="zh"[^>]*>中文</, 'popup.html must provide 中文 mode button');
+  assert.match(popupHtml, /data-mode="en"[^>]*>英文</, 'popup.html must provide 英文 mode button');
+  assert.equal(/data-mode="bilingual"|雙顯/.test(popupHtml), false, 'popup.html must not contain bilingual/雙顯 mode');
 
   const jsFiles = [
     path.join(DIST, 'background.js'),

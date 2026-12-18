@@ -272,44 +272,9 @@ export function translateListedTime(text) {
   return unit ? `${count} ${unit}前上架` : null;
 }
 
-export function formatPlaceholder(origPlaceholder, tw, displayMode = 'bilingual') {
+export function formatPlaceholder(origPlaceholder, tw, displayMode = 'zh') {
   if (!tw || displayMode === 'en') return origPlaceholder || '';
   return tw;
-}
-
-export function formatStatForClipboard(enTemplate) {
-  if (typeof enTemplate !== 'string') return '';
-  return stripPoeMarkup(enTemplate).replace(/\s+/g, ' ').trim();
-}
-
-export function searchStatsBilingual(query, dict, limit = 30) {
-  if (typeof query !== 'string' || !dict?.stats) return [];
-  const tokens = query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (tokens.length === 0) return [];
-
-  const results = [];
-  for (const [id, entry] of Object.entries(dict.stats)) {
-    const altsLower = Array.isArray(entry.enAlts) ? entry.enAlts.join(' ').toLowerCase() : '';
-    const enLower = (entry.en || '').toLowerCase();
-    const twLower = (entry.tw || '').toLowerCase();
-    const haystack = `${twLower} ${enLower} ${altsLower}`;
-
-    if (tokens.every((token) => haystack.includes(token))) {
-      results.push({
-        id,
-        type: entry.type || id.split('.')[0] || 'explicit',
-        en: entry.en,
-        tw: entry.tw
-      });
-      if (results.length >= limit) break;
-    }
-  }
-
-  return results;
 }
 
 const DOMAIN_ZH_LABELS = {

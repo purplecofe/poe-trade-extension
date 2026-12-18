@@ -5,6 +5,7 @@ import {
   RUNTIME_TYPES,
   STORAGE_KEYS,
   isValidBridgeMessage,
+  normalizeDisplayMode,
   openTradeSearch
 } from '../core/protocol.js';
 import { extractActiveFilters } from '../core/highlighter.js';
@@ -156,9 +157,9 @@ async function init() {
   }
 
   function applySettings(nextSettings) {
-    settings = nextSettings;
+    settings = { ...nextSettings, displayMode: normalizeDisplayMode(nextSettings?.displayMode) };
     applyDisplayClasses(document, settings);
-    syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
+    syncDisplayModeText(tradeRoot, settings.displayMode);
     patchInputPlaceholders(tradeRoot, dictionary, settings);
     patchStatFilterTiers(document, tradeRoot, dictionary, settings);
     drawer.update({ settings });
@@ -292,7 +293,7 @@ async function init() {
 
   drawer.mount();
   pobModal.mount();
-  drawer.update({ settings, dictionary, bookmarks, history, currentLeague });
+  drawer.update({ settings, bookmarks, history, currentLeague });
 
   async function handleUrlChange(urlString = window.location.href) {
     const nextLeague = detectLeagueFromUrl(urlString);
@@ -444,7 +445,6 @@ async function init() {
       patchUiLabels(document, tradeRoot, dictionary, settings);
       patchInputPlaceholders(tradeRoot, dictionary, settings);
       patchStatFilterTiers(document, tradeRoot, dictionary, settings);
-      drawer.update({ dictionary });
     }
   });
 
@@ -521,7 +521,7 @@ async function init() {
   patchUiLabels(document, tradeRoot, dictionary, settings);
   patchInputPlaceholders(tradeRoot, dictionary, settings);
   patchStatFilterTiers(document, tradeRoot, dictionary, settings);
-  syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
+  syncDisplayModeText(tradeRoot, normalizeDisplayMode(settings.displayMode));
   await handleUrlChange(window.location.href);
   await refreshRates(currentLeague);
 }

@@ -1,4 +1,5 @@
 import { formatEquivalentPrice } from '../core/currency.js';
+import { normalizeDisplayMode } from '../core/protocol.js';
 import { matchModToFilters } from '../core/highlighter.js';
 import { formatPct, trend } from '../core/pob-delta.js';
 import { QUICK_FILTER_MODES } from '../core/quick-filter.js';
@@ -94,8 +95,8 @@ export function applyDisplayClasses(doc, settings) {
   const root = doc?.documentElement;
   if (!root?.classList) return;
 
-  root.classList.remove('poe2zh-mode-bilingual', 'poe2zh-mode-zh', 'poe2zh-mode-en');
-  const mode = settings?.displayMode || 'bilingual';
+  root.classList.remove('poe2zh-mode-zh', 'poe2zh-mode-en');
+  const mode = normalizeDisplayMode(settings?.displayMode);
   root.classList.add(`poe2zh-mode-${mode}`);
 
   if (settings?.highlightEnabled !== false) {
@@ -202,7 +203,7 @@ function setDirectTextHidden(el, shouldHide) {
   }
 }
 
-export function syncDisplayModeText(rootEl, displayMode = 'bilingual') {
+export function syncDisplayModeText(rootEl, displayMode = 'zh') {
   if (!rootEl) return;
   const hideEn = displayMode !== 'en';
 
@@ -400,7 +401,7 @@ function patchLegacyMods(doc, rowEl, normalizedItem, activeFilters, dict) {
 }
 
 function patchItemHeader(doc, rowEl, normalizedItem, dict, settings) {
-  const hideHeaderEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const hideHeaderEn = (settings?.displayMode || 'zh') !== 'en';
   const headerLines = Array.from(rowEl.querySelectorAll('.item-popup__header-line'));
   if (headerLines.length > 0) {
     for (const lineEl of headerLines) {
@@ -447,7 +448,7 @@ function patchItemHeader(doc, rowEl, normalizedItem, dict, settings) {
 
 function patchItemAdditional(doc, rootEl, dict, settings) {
   if (!doc || !rootEl || !dict) return;
-  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const hideUiEn = (settings?.displayMode || 'zh') !== 'en';
   const containers = rootEl.querySelectorAll('.itemPopupAdditional');
   for (const container of containers) {
     const spans = Array.from(container.children || []).filter(
@@ -477,7 +478,7 @@ function patchItemAdditional(doc, rootEl, dict, settings) {
 
 function patchRequirementsPrefix(doc, rootEl, settings) {
   if (!rootEl) return;
-  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const hideUiEn = (settings?.displayMode || 'zh') !== 'en';
   const reqRows = rootEl.querySelectorAll('.item-popup__property--requirements');
   for (const row of reqRows) {
     const lcs = Array.from(row.children || []).filter((c) => c.classList?.contains('lc'));
@@ -718,7 +719,7 @@ function patchOptionDivs(doc, rootEl, dict) {
 
 export function patchUiLabels(doc, rootEl, dict, settings = null) {
   if (!doc || !rootEl || !dict?.ui) return;
-  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const hideUiEn = (settings?.displayMode || 'zh') !== 'en';
   const candidates = rootEl.querySelectorAll(UI_LABEL_SELECTORS.join(','));
   for (const el of candidates) {
     // Skip single-line span child when a multi-span .filter-title-clickable handles the combined stat
@@ -802,7 +803,7 @@ export function patchUiLabels(doc, rootEl, dict, settings = null) {
 export function patchInputPlaceholders(rootEl, dict, settings) {
   if (!rootEl || !dict) return;
   const inputs = rootEl.querySelectorAll('input[placeholder]');
-  const displayMode = settings?.displayMode || 'bilingual';
+  const displayMode = settings?.displayMode || 'zh';
 
   for (const input of inputs) {
     let orig = input.getAttribute('data-poe2zh-orig-ph');
@@ -958,7 +959,7 @@ export function patchStatFilterTiers(doc, rootEl, dict, settings = null) {
     return;
   }
 
-  const displayMode = settings?.displayMode || 'bilingual';
+  const displayMode = settings?.displayMode || 'zh';
   const langKey = displayMode === 'en' ? 'en' : 'zh';
 
   const getComputedDisplay = (el) => {

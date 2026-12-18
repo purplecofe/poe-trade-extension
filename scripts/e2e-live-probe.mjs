@@ -189,7 +189,7 @@ async function main() {
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
       const btns = Array.from(host?.shadowRoot?.querySelectorAll('.seg button') || []);
-      btns.find((b) => b.textContent === '純中')?.click();
+      btns.find((b) => b.textContent === '中文')?.click();
     });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'live-mode-zh.png') });
@@ -197,7 +197,7 @@ async function main() {
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
       const btns = Array.from(host?.shadowRoot?.querySelectorAll('.seg button') || []);
-      btns.find((b) => b.textContent === '原文')?.click();
+      btns.find((b) => b.textContent === '英文')?.click();
     });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'live-mode-en.png') });

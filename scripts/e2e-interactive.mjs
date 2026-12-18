@@ -652,7 +652,7 @@ async function main() {
       const cards = host.shadowRoot.querySelectorAll('.card').length;
       const modsTranslated = document.querySelectorAll('.poe2zh-mod-zh').length;
       const eqBadges = document.querySelectorAll('.poe2zh-price-eq').length;
-      host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+      host.shadowRoot.querySelector('[data-k="tab:settings"]').click();
       const rateText = host.shadowRoot.querySelector('.rate-status')?.textContent || '';
       host.shadowRoot.querySelector('.primary-btn').click();
       const toast = host.shadowRoot.querySelector('.toast')?.textContent || '';
@@ -751,7 +751,7 @@ async function main() {
 
     await page.click('#btn-fetch-search');
     await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-bilingual.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-zh.png') });
 
     // Check UI label & placeholder translation coverage across ALL real PoE2 selectors
     const uiCoverage = await page.evaluate(() => {
@@ -850,15 +850,15 @@ async function main() {
         id: 'BUG-11-UI-CHINESE-ONLY',
         severity: 'High',
         area: 'UI Chinese-Only Display',
-        detail: `Expected top/price UI labels to blank EN text node in bilingual mode: ${JSON.stringify(uiCoverage.uiPureCheck)}`
+        detail: `Expected top/price UI labels to blank EN text node in zh mode: ${JSON.stringify(uiCoverage.uiPureCheck)}`
       });
     }
     if (uiCoverage.itemHeaderBi?.directText !== '' || uiCoverage.itemHeaderBi?.zhDisplay !== 'inline') {
       findings.push({
         id: 'BUG-12-HEADER-CHINESE-ONLY',
         severity: 'High',
-        area: 'Bilingual Item Header Replace',
-        detail: `Expected .poe2zh-item-zh inline replacing EN in bilingual mode, got ${JSON.stringify(uiCoverage.itemHeaderBi)}`
+        area: 'ZH Item Header Replace',
+        detail: `Expected .poe2zh-item-zh inline replacing EN in zh mode, got ${JSON.stringify(uiCoverage.itemHeaderBi)}`
       });
     }
     if (uiCoverage.listedBi?.directText !== '' || uiCoverage.listedBi?.zhText !== '45 分鐘前上架') {
@@ -898,7 +898,7 @@ async function main() {
         id: 'BUG-18-DROPDOWN-OPTS',
         severity: 'High',
         area: 'Dropdown Option Localization',
-        detail: `Expected all 3 dropdown option shapes to be Chinese-only in bilingual mode, got ${JSON.stringify(dOpts)}`
+        detail: `Expected all 3 dropdown option shapes to be Chinese-only in zh mode, got ${JSON.stringify(dOpts)}`
       });
     }
     if (!uiCoverage.additionalTranslated.includes('護甲') || !uiCoverage.additionalTranslated.includes('能量護盾')) {
@@ -909,7 +909,7 @@ async function main() {
         detail: `Expected itemPopupAdditional armour/es translation, got ${JSON.stringify(uiCoverage.additionalTranslated)}`
       });
     }
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-filters-bilingual.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-filters-zh.png') });
 
     const missingFilterLabels = uiCoverage.untranslated.filter(
       (t) =>
@@ -929,7 +929,7 @@ async function main() {
         id: 'BUG-07-PLACEHOLDERS',
         severity: 'Medium',
         area: 'Placeholder Localization',
-        detail: `Untranslated placeholders in bilingual mode: ${JSON.stringify(uiCoverage.placeholders.filter((p) => p.orig === p.current))}`
+        detail: `Untranslated placeholders in zh mode: ${JSON.stringify(uiCoverage.placeholders.filter((p) => p.orig === p.current))}`
       });
     }
 
@@ -1089,18 +1089,18 @@ async function main() {
       });
     }
 
-    // --- TEST C: Display modes (bilingual / zh / en) & Geometry & Unmapped Mod ---
+    // --- TEST C: Display modes (zh / en) & Geometry & Unmapped Mod ---
     await page.click('#btn-fetch-search');
     await page.waitForTimeout(500);
 
     const modeChecks = {};
-    for (const [label, key] of [['純中', 'zh'], ['原文', 'en'], ['雙顯', 'bilingual']]) {
+    for (const [label, key] of [['英文', 'en'], ['中文', 'zh']]) {
       await page.evaluate((btnLabel) => {
         const host = document.getElementById('poe2zh-drawer-host');
         if (!host.shadowRoot.querySelector('.drawer.open')) {
           host.shadowRoot.querySelector('.toggle-tab').click();
         }
-        host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+        host.shadowRoot.querySelector('[data-k="tab:settings"]').click();
         const btns = Array.from(host.shadowRoot.querySelectorAll('.seg button'));
         btns.find((b) => b.textContent === btnLabel)?.click();
       }, label);
@@ -1240,12 +1240,15 @@ async function main() {
       });
     }
 
-    if (modeChecks.zh?.modStates?.[0]?.zhDisplay !== 'inline') {
+    if (
+      modeChecks.zh?.modStates?.[0]?.zhDisplay !== 'block' ||
+      modeChecks.zh?.modStates?.[0]?.lcSDisplay === 'none'
+    ) {
       findings.push({
-        id: 'BUG-05-INLINE',
+        id: 'BUG-05-BILINGUAL-ZH',
         severity: 'Medium',
-        area: 'ZH Mode Weight Alignment',
-        detail: `Expected .poe2zh-mod-zh display inline in zh mode, got ${modeChecks.zh?.modStates?.[0]?.zhDisplay}`
+        area: 'ZH Mode Mod Display',
+        detail: `Expected .poe2zh-mod-zh display block with English .lc.s visible in zh mode, got ${JSON.stringify(modeChecks.zh?.modStates?.[0])}`
       });
     }
 
@@ -1384,13 +1387,13 @@ async function main() {
     });
 
     const qfModeChecks = {};
-    for (const [label, key] of [['純中', 'zh'], ['原文', 'en'], ['雙顯', 'bilingual']]) {
+    for (const [label, key] of [['英文', 'en'], ['中文', 'zh']]) {
       await page.evaluate((btnLabel) => {
         const host = document.getElementById('poe2zh-drawer-host');
         if (!host.shadowRoot.querySelector('.drawer.open')) {
           host.shadowRoot.querySelector('.toggle-tab').click();
         }
-        host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+        host.shadowRoot.querySelector('[data-k="tab:settings"]').click();
         const btns = Array.from(host.shadowRoot.querySelectorAll('.seg button'));
         btns.find((b) => b.textContent === btnLabel)?.click();
         if (host.shadowRoot.querySelector('.drawer.open')) {
@@ -1460,98 +1463,47 @@ async function main() {
       });
     }
 
-    // --- TEST E: Shadow Drawer UX stress tests (typing during re-render, clipboard copy, bookmarks CRUD, replay, history) ---
+    // --- TEST E: Shadow Drawer tabs/settings check, bookmarks CRUD, replay, history ---
     // Re-open drawer for Test E
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
       if (!host?.shadowRoot?.querySelector('.drawer.open')) {
         host.shadowRoot.querySelector('.toggle-tab')?.click();
       }
+      host.shadowRoot.querySelector('[data-k="tab:settings"]')?.click();
     });
     await page.waitForTimeout(250);
-    // 1. Typing disruption test during toast auto-dismiss
-    await page.evaluate(() => {
-      const host = document.getElementById('poe2zh-drawer-host');
-      // Trigger toast by clicking bookmark save on a fresh state or clicking tabs
-      const tabBtns = Array.from(host.shadowRoot.querySelectorAll('.tabs button'));
-      tabBtns[2]?.click(); // 詞綴反查
-    });
-    await page.waitForTimeout(150);
 
-    // Focus input in stat search and type, while also triggering a settings update or toast timer
-    const typingLossTest = await page.evaluate(async () => {
-      const host = document.getElementById('poe2zh-drawer-host');
-      const sr = host.shadowRoot;
-      // First trigger toast by clicking bookmark tab -> save -> switch to stat tab? No, copy button triggers toast!
-      const input = sr.querySelector('input[type="text"]');
-      input.focus();
-      input.value = '最大生命';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 100));
-      const copyBtn = sr.querySelector('.stat-results .copy-btn');
-      const firstCopiedResult = sr.querySelector('.stat-results .row-sub')?.textContent || '';
-      if (copyBtn) copyBtn.click(); // Triggers toast!
-      await new Promise((r) => setTimeout(r, 150));
-      const inputAfterCopy = sr.querySelector('input[type="text"]');
-      const focusAfterCopy = sr.activeElement === inputAfterCopy;
-      // Now re-focus and type while 3.2s toast timer is pending
-      inputAfterCopy.focus();
-      inputAfterCopy.value = '抗性';
-      inputAfterCopy.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 3400));
-      const inputAfterToastClear = sr.querySelector('input[type="text"]');
-      const focusAfterToastClear = sr.activeElement === inputAfterToastClear;
+    const drawerStructure = await page.evaluate(() => {
+      const sr = document.getElementById('poe2zh-drawer-host').shadowRoot;
       return {
-        firstCopiedResult,
-        focusAfterCopy,
-        focusAfterToastClear,
-        valueAfterToastClear: inputAfterToastClear?.value
+        tabs: Array.from(sr.querySelectorAll('.tabs button')).map((b) => b.textContent),
+        hasStatsTab: Boolean(sr.querySelector('[data-k="tab:stats"]')),
+        modeButtons: Array.from(sr.querySelectorAll('.seg button')).map((b) => b.textContent),
+        hasBilingualMode: Boolean(sr.querySelector('[data-k="mode:bilingual"]'))
       };
     });
-    report.typingLossTest = typingLossTest;
-    if (!typingLossTest.focusAfterToastClear) {
+    report.drawerStructure = drawerStructure;
+    if (
+      drawerStructure.tabs.join(',') !== '書籤,歷史,設定,PoB' ||
+      drawerStructure.hasStatsTab ||
+      drawerStructure.modeButtons.join(',') !== '中文,英文' ||
+      drawerStructure.hasBilingualMode
+    ) {
       findings.push({
-        id: 'UX-02',
+        id: 'DRAWER-TABS-MODES',
         severity: 'High',
-        area: 'Shadow Drawer Input Focus',
-        detail: 'Full shadowRoot.replaceChildren() re-render when toast dismisses (after 3.2s) or when rates/settings update destroys active input focus in the drawer.'
+        area: 'Drawer Tabs & Display Mode Labels',
+        detail: JSON.stringify(drawerStructure)
       });
     }
 
-    // 2. Clipboard copy quality test for multi-# stat (e.g. Adds # to # Fire Damage)
-    const copiedMultiHash = await page.evaluate(async () => {
-      const host = document.getElementById('poe2zh-drawer-host');
-      const sr = host.shadowRoot;
-      const input = sr.querySelector('input[type="text"]');
-      input.value = '火焰傷害';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 100));
-      const cards = Array.from(sr.querySelectorAll('.stat-results .row'));
-      const multiCard = cards.find((c) => c.querySelector('.row-sub')?.textContent.includes('#'));
-      if (!multiCard) return null;
-      const rawEn = multiCard.querySelector('.row-sub').textContent;
-      if (!multiCard.querySelector('.copy-btn')) multiCard.querySelector('.row-head').click();
-      sr.querySelector('.stat-results .copy-btn').click();
-      await new Promise((r) => setTimeout(r, 100));
-      const clip = await navigator.clipboard.readText();
-      return { rawEn, copied: clip };
-    });
-    report.copiedMultiHash = copiedMultiHash;
-    if (copiedMultiHash && (/\s{2,}/.test(copiedMultiHash.copied) || /\[|\]/.test(copiedMultiHash.copied))) {
-      findings.push({
-        id: 'UX-03',
-        severity: 'Medium',
-        area: 'Bilingual Stat Copy',
-        detail: `Copied stat text contains formatting artifacts: "${copiedMultiHash.copied}" (from ${copiedMultiHash.rawEn}).`
-      });
-    }
-
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-drawer-stats.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-drawer-settings.png') });
 
     // 3. Bookmarks CRUD + Replay + Import/Export
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelectorAll('.tabs button')[0].click();
+      host.shadowRoot.querySelector('[data-k="tab:bookmarks"]').click();
     });
     await page.waitForTimeout(200);
 
@@ -1626,7 +1578,7 @@ async function main() {
     // History tab check & screenshot
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelectorAll('.tabs button')[1].click();
+      host.shadowRoot.querySelector('[data-k="tab:history"]').click();
     });
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-drawer-history.png') });
@@ -1665,18 +1617,27 @@ async function main() {
     await popupPage.waitForTimeout(500);
     await popupPage.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-popup.png') });
 
+    const popupModeButtons = await popupPage.$$eval('#mode-group button', (els) => els.map((b) => b.textContent));
+    if (popupModeButtons.join(',') !== '中文,英文') {
+      findings.push({
+        id: 'POPUP-MODES',
+        severity: 'High',
+        area: 'Popup Display Mode Labels',
+        detail: JSON.stringify(popupModeButtons)
+      });
+    }
     await popupPage.click('#mode-group button[data-mode="en"]');
     await popupPage.waitForTimeout(300);
     const syncedEn = await page.evaluate(() => document.documentElement.classList.contains('poe2zh-mode-en'));
-    await popupPage.click('#mode-group button[data-mode="bilingual"]');
+    await popupPage.click('#mode-group button[data-mode="zh"]');
     await popupPage.waitForTimeout(300);
-    const syncedBi = await page.evaluate(() => document.documentElement.classList.contains('poe2zh-mode-bilingual'));
-    report.popupLiveSync = { syncedEn, syncedBi };
+    const syncedZh = await page.evaluate(() => document.documentElement.classList.contains('poe2zh-mode-zh'));
+    report.popupLiveSync = { popupModeButtons, syncedEn, syncedZh };
 
     // Test Clear History persistence across reload
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+      host.shadowRoot.querySelector('[data-k="tab:settings"]').click();
       host.shadowRoot.querySelector('.clear-history').click();
       host.shadowRoot.querySelector('.clear-history').click();
     });
@@ -1685,7 +1646,7 @@ async function main() {
     await page.waitForTimeout(500);
     const historyAfterReload = await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelectorAll('.tabs button')[1].click();
+      host.shadowRoot.querySelector('[data-k="tab:history"]').click();
       return host.shadowRoot.querySelector('.count').textContent;
     });
     report.historyAfterReload = historyAfterReload;

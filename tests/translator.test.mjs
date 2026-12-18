@@ -3,16 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { shouldBlockImeEnter, transformStatFuzzyInput } from '../src/core/protocol.js';
+import { DEFAULT_SETTINGS, normalizeDisplayMode, shouldBlockImeEnter, transformStatFuzzyInput } from '../src/core/protocol.js';
 import {
   applyTemplate,
   buildBilingualSearchPayload,
   filterBilingualOptions,
   formatPlaceholder,
-  formatStatForClipboard,
   normalizeFetchedEntry,
   normalizeMod,
-  searchStatsBilingual,
   stripPoeMarkup,
   translateItemName,
   translateListedTime,
@@ -99,12 +97,12 @@ test('translateItemName resolves known entries', () => {
   assert.equal(itemRes.baseType, firstItem.baseType);
 });
 
-test('searchStatsBilingual finds matching stats by Chinese and English multi-token query', () => {
-  const zhHits = searchStatsBilingual('最大生命', dict, 10);
-  assert.ok(zhHits.some((h) => h.id === 'explicit.stat_3299347043'));
-
-  const enHits = searchStatsBilingual('maximum life', dict, 10);
-  assert.ok(enHits.some((h) => h.id === 'explicit.stat_3299347043'));
+test('DEFAULT_SETTINGS defaults to zh and normalizeDisplayMode maps legacy bilingual/unknown values to zh', () => {
+  assert.equal(DEFAULT_SETTINGS.displayMode, 'zh');
+  assert.equal(normalizeDisplayMode('en'), 'en');
+  assert.equal(normalizeDisplayMode('zh'), 'zh');
+  assert.equal(normalizeDisplayMode('bilingual'), 'zh');
+  assert.equal(normalizeDisplayMode(undefined), 'zh');
 });
 
 test('translateMod flips increased/reduced polarity correctly and never inverts meaning', () => {
@@ -136,13 +134,9 @@ test('translateMod flips increased/reduced polarity correctly and never inverts 
   assert.equal(unsafeRes.tw, '10% reduced Light Radius');
 });
 
-test('translateUiLabel and formatStatForClipboard handle stat filters and PoE2 markup cleanly', () => {
+test('translateUiLabel resolves stat filter templates cleanly', () => {
   const lifeTw = translateUiLabel('+# to maximum Life', dict);
   assert.equal(lifeTw, '+#最大生命');
-
-  const copied = formatStatForClipboard('Adds # to # [Fire|Fire] Damage to [Attack|Attacks]');
-  assert.equal(copied, 'Adds # to # Fire Damage to Attacks');
-  assert.equal(/\s{2,}/.test(copied), false);
 });
 
 test('translateUiLabel resolves all official filters, options, placeholders, and case variants', () => {
@@ -180,8 +174,8 @@ test('translateUiLabel resolves all official filters, options, placeholders, and
     assert.equal(translateUiLabel(en, dict), expectedTw, `Mismatch for "${en}"`);
   }
 
-  assert.equal(formatPlaceholder('min', '最小', 'bilingual'), '最小');
-  assert.equal(formatPlaceholder('Search Items...', '搜尋物品名稱或關鍵字...', 'bilingual'), '搜尋物品名稱或關鍵字...');
+  assert.equal(formatPlaceholder('min', '最小'), '最小');
+  assert.equal(formatPlaceholder('Search Items...', '搜尋物品名稱或關鍵字...'), '搜尋物品名稱或關鍵字...');
   assert.equal(formatPlaceholder('Search Items...', '搜尋物品名稱或關鍵字...', 'zh'), '搜尋物品名稱或關鍵字...');
   assert.equal(formatPlaceholder('Search Items...', '搜尋物品名稱或關鍵字...', 'en'), 'Search Items...');
 });

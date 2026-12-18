@@ -1,5 +1,4 @@
-import { formatStatForClipboard, searchStatsBilingual } from '../core/translator.js';
-import { openTradeSearch } from '../core/protocol.js';
+import { normalizeDisplayMode, openTradeSearch } from '../core/protocol.js';
 import {
   DEFAULT_FOLDER_ID,
   addBookmark,
@@ -173,7 +172,6 @@ input[type="text"] {
 }
 input[type="text"]:focus-visible { outline: 0; border-bottom: 1px solid #f3f3f0; }
 input::placeholder { color: #8b8b86; opacity: 1; }
-.stat-input { height: 36px; font-size: 14px; }
 
 .setting {
   display: flex;
@@ -300,7 +298,6 @@ option { background: #19191a; color: #f3f3f0; }
 const TABS = [
   ['bookmarks', '書籤'],
   ['history', '歷史'],
-  ['stats', '詞綴'],
   ['settings', '設定'],
   ['pob', 'PoB']
 ];
@@ -339,11 +336,9 @@ export function createShadowDrawer({
     settings: null,
     bookmarks: null,
     history: [],
-    dictionary: null,
     currentSearch: null,
     currentLeague: 'Standard',
     rates: null,
-    statQuery: '',
     openId: undefined, // undefined: first entry open, null: all closed
     folderFilter: null,
     movingId: null,
@@ -652,68 +647,6 @@ export function createShadowDrawer({
     });
   }
 
-  function renderStatSearchTab() {
-    const listContainer = el('div', { className: 'stat-results' });
-    const input = el('input', {
-      type: 'text',
-      className: 'stat-input',
-      'data-k': 'stat-query',
-      'aria-label': '搜尋詞綴',
-      placeholder: '輸入中文或英文',
-      value: state.statQuery,
-      onInput: (e) => {
-        state.statQuery = e.target.value;
-        state.openId = undefined;
-        renderResultsList();
-      }
-    });
-
-    function renderResultsList() {
-      const hits = searchStatsBilingual(state.statQuery, state.dictionary, 25).map((hit, i) => ({
-        ...hit,
-        id: String(i)
-      }));
-      if (!hits.length) {
-        listContainer.replaceChildren(
-          el('div', {
-            className: 'empty',
-            textContent: state.statQuery.trim()
-              ? '找不到符合的詞綴。'
-              : '例如「最大生命」或 Lightning。複製英文後可貼到市集篩選。'
-          })
-        );
-        return;
-      }
-      const openId = getOpenId(hits);
-      listContainer.replaceChildren(
-        ...hits.map((hit, index) =>
-          renderRow({
-            id: hit.id,
-            index,
-            title: hit.tw,
-            sub: hit.en,
-            side: hit.type,
-            isOpen: hit.id === openId,
-            actions: [
-              btn(
-                `copy:${hit.id}`,
-                '複製英文',
-                async () => {
-                  await navigator.clipboard.writeText(formatStatForClipboard(hit.en));
-                  showToast('已複製英文詞綴');
-                },
-                { className: 'copy-btn' }
-              )
-            ]
-          })
-        )
-      );
-    }
-
-    renderResultsList();
-    return [input, listContainer];
-  }
-
   function describeRates() {
     const r = state.rates;
     if (!r) return { text: `${state.currentLeague} 匯率載入中`, warn: false };
@@ -747,17 +680,17 @@ export function createShadowDrawer({
       );
     };
 
+    const activeMode = normalizeDisplayMode(s.displayMode);
     const modeSeg = el(
       'div',
       { className: 'seg' },
       [
-        ['bilingual', '雙顯'],
-        ['zh', '純中'],
-        ['en', '原文']
+        ['zh', '中文'],
+        ['en', '英文']
       ].map(([val, label]) =>
         btn(`mode:${val}`, label, () => onSettingsChange({ displayMode: val }), {
-          className: s.displayMode === val ? 'active' : '',
-          'aria-pressed': String(s.displayMode === val)
+          className: activeMode === val ? 'active' : '',
+          'aria-pressed': String(activeMode === val)
         })
       )
     );
@@ -934,7 +867,6 @@ export function createShadowDrawer({
     const render = {
       bookmarks: renderBookmarksTab,
       history: renderHistoryTab,
-      stats: renderStatSearchTab,
       settings: renderSettingsTab,
       pob: renderPobTab
     }[state.activeTab];
@@ -1157,7 +1089,6 @@ export function createShadowDrawer({
       const shouldUpdateBody = {
         bookmarks: 'bookmarks' in patch,
         history: 'history' in patch,
-        stats: 'dictionary' in patch && !state.statQuery,
         settings: 'settings' in patch || 'rates' in patch || 'currentLeague' in patch,
         pob: Object.keys(patch).some((k) => k.startsWith('pob'))
       }[state.activeTab];

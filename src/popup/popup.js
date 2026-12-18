@@ -1,9 +1,10 @@
-import { RUNTIME_TYPES } from '../core/protocol.js';
+import { RUNTIME_TYPES, normalizeDisplayMode } from '../core/protocol.js';
 
 function renderSettings(settings) {
+  const activeMode = normalizeDisplayMode(settings?.displayMode);
   const modeButtons = document.querySelectorAll('#mode-group button');
   for (const btn of modeButtons) {
-    const isActive = btn.dataset.mode === settings.displayMode;
+    const isActive = btn.dataset.mode === activeMode;
     btn.classList.toggle('active', isActive);
     btn.setAttribute('aria-pressed', String(isActive));
   }

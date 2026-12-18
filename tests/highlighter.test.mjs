@@ -54,7 +54,7 @@ test('matchModToFilters hits the searched stat on the real fixture and its trans
   const hits = normItem.modsByDomain.explicit.filter((mod) => matchModToFilters(mod, filters).matched);
   assert.ok(hits.length > 0);
 
-  // Verify highlighted mod translations still produce valid output in zh/bilingual/en
+  // Verify highlighted mod translations still produce valid output in zh/en
   for (const mod of hits) {
     assert.equal(mod.statId, 'explicit.stat_3299347043');
     const translated = translateMod(mod, dict);

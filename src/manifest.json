@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PoE2 Trade 繁體中文化與交易助手",
   "version": "0.1.0",
-  "description": "為 Path of Exile 2 官方交易市集提供繁體中文化、中英雙顯切換、書籤分類、歷史紀錄、命中詞綴高亮與通貨等值換算。",
+  "description": "為 Path of Exile 2 官方交易市集提供繁體中文化、中英文切換、書籤分類、歷史紀錄、命中詞綴高亮與通貨等值換算。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",

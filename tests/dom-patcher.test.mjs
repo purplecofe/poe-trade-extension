@@ -238,7 +238,7 @@ test('patchItemRow preserves original Vue .lc text, is idempotent, and highlight
   const norm = normalizeFetchedEntry(sample);
   const filters = extractActiveFilters(searchFixture.payload);
   const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
-  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
+  const settings = { displayMode: 'zh', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
 
   patchItemRow(doc, row, norm, filters, rates, settings, dict);
   // Call twice to verify idempotency
@@ -256,7 +256,10 @@ test('patchItemRow preserves original Vue .lc text, is idempotent, and highlight
   const hitMods = row.querySelectorAll('.explicitMod').filter((el) => el.getAttribute('data-poe2zh-hit') === '1');
   assert.equal(hitMods.length, 1);
 
-  // Switching display modes leaves highlight attribute untouched
+  // Switching display modes leaves highlight attribute untouched and normalizes legacy bilingual to zh
+  applyDisplayClasses(doc, { ...settings, displayMode: 'bilingual' });
+  assert.equal(doc.documentElement.classList.contains('poe2zh-mode-zh'), true);
+  assert.equal(doc.documentElement.classList.contains('poe2zh-mode-bilingual'), false);
   applyDisplayClasses(doc, { ...settings, displayMode: 'zh' });
   assert.equal(doc.documentElement.classList.contains('poe2zh-mode-zh'), true);
   assert.equal(hitMods[0].getAttribute('data-poe2zh-hit'), '1');
@@ -276,7 +279,7 @@ test('patchAllRows processes 60 rows cleanly in batches', async () => {
 
   const filters = extractActiveFilters(searchFixture.payload);
   const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
-  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
+  const settings = { displayMode: 'zh', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
 
   await patchAllRows({ doc, itemsById, activeFilters: filters, leagueRates: rates, settings, dict, win: null });
 
@@ -298,14 +301,14 @@ test('patchUiLabels updates dropdown text dynamically and patchInputPlaceholders
   doc.body.appendChild(minInput);
   doc.body.appendChild(searchInput);
 
-  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
   assert.equal(single.querySelector('.poe2zh-ui-zh').textContent, '任何');
   assert.equal(single._textContent, '');
 
   // Simulate Vue updating dropdown selection from "Any" to "Rare"
   single.children = [];
   single._textContent = 'Rare';
-  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
   assert.equal(single.querySelector('.poe2zh-ui-zh').textContent, '稀有');
   assert.equal(single.querySelectorAll('.poe2zh-ui-zh').length, 1);
   assert.equal(single._textContent, '');
@@ -314,7 +317,7 @@ test('patchUiLabels updates dropdown text dynamically and patchInputPlaceholders
   syncDisplayModeText(doc.body, 'en');
   assert.equal(single._textContent, 'Rare');
 
-  patchInputPlaceholders(doc.body, dict, { displayMode: 'bilingual' });
+  patchInputPlaceholders(doc.body, dict, { displayMode: 'zh' });
   assert.equal(minInput.getAttribute('placeholder'), '最小');
   assert.equal(searchInput.getAttribute('placeholder'), '搜尋物品名稱或關鍵字...');
 
@@ -380,9 +383,9 @@ test('patchItemRow supports real PoE2 BEM .item-mod + data-field + .lc.l/.lc.r a
   assert.equal(modDiv.children[2].textContent, 'Stout (≥33)');
   assert.equal(modDiv.children[3].className, 'poe2zh-mod-zh');
   assert.equal(headerLine.querySelector('.poe2zh-item-zh').textContent, dict.items['Prismatic Ring']);
-  // zh and bilingual modes blank headerLine EN text (Chinese-only); en restores original
+  // zh mode blanks headerLine EN text (Chinese-only); en restores original
   assert.equal(headerLine._textContent, '');
-  syncDisplayModeText(doc.body, 'bilingual');
+  syncDisplayModeText(doc.body, 'zh');
   assert.equal(headerLine._textContent, '');
   syncDisplayModeText(doc.body, 'en');
   assert.equal(headerLine._textContent, 'Prismatic Ring');
@@ -468,8 +471,8 @@ test('patchItemRow translates Load More, Ignore Player, itemPopupAdditional, and
   assert.deepEqual(extractDomPrice(priceEl, dict), { amount: 250, currency: 'exalted' });
 
   const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
-  patchItemRow(doc, row, null, [], rates, { displayMode: 'bilingual', currencyEnabled: true, currencyTarget: 'dual' }, dict);
-  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  patchItemRow(doc, row, null, [], rates, { displayMode: 'zh', currencyEnabled: true, currencyTarget: 'dual' }, dict);
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
 
   // .poe2zh-add-zh inserted BEFORE .colourAugmented so ::before ": " stays between label and number
   assert.equal(arSpan.getAttribute('data-poe2zh-add-matched'), '1');
@@ -561,7 +564,7 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
   optSearch.appendChild(optSearchSpan);
   doc.body.appendChild(optSearch);
 
-  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
 
   // Filter option: outer skipped, div gets optdiv-matched with pure Chinese child
   assert.equal(optFilter.getAttribute('data-poe2zh-ui-src'), null);
@@ -589,7 +592,7 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
   // Simulate Vue v-html wiping .poe2zh-ui-zh while keeping data-poe2zh-ui-src
   optSearchSpan.children = [strongEl];
   optSearchSpan._textContent = 'Iron ';
-  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
   assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh')?.textContent, '鍛鐵戒指');
   assert.equal(optSearchSpan._textContent, '');
 
@@ -706,7 +709,7 @@ test('patchItemRow injects + / - quick-filter buttons for mods with statId, omit
       ]
     }
   });
-  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: false };
+  const settings = { displayMode: 'zh', highlightEnabled: true, currencyEnabled: false };
 
   patchItemRow(doc, row, null, filters, null, settings, dict);
   patchItemRow(doc, row, null, filters, null, settings, dict);
