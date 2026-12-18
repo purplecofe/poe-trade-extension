@@ -1,0 +1,27 @@
+
+== names: items 150, errors 13, unknown base 0, mod lines 792, unparsed 33 (4.2%)
+local stat match (matched/checked): armour 8/14, evasion 14/18, es 35/40, phys 17/54, aps 54/54, crit 52/54
+top unparsed: 3× Greater Forgemark
+  3× Freeze you inflict can be Consumed +1 times before being removed
+  2× Bow Attacks have +50% Surpassing chance to fire an additional Projectile
+  2× 50% reduced Projectile Range
+  2× Breaks 181 Armour on Hit
+  1× Generate 1 Glory when Hit by an Enemy
+  1× Mark Skills have +1 to Limit
+  1× Bow Rain Skills fire 50% increased number of Projectiles
+  1× Bow Attacks have +36% Surpassing chance to fire an additional Projectile
+  1× Bow Attacks have +197% Surpassing chance to fire an additional Projectile
+  1× Bow Attacks have +145% Surpassing chance to fire an additional Projectile
+  1× Projectile Attacks have 35% chance to Chain
+mismatches: es armour.boots-rare Anarchy March runes=1/0: pob 118 trade 111
+  evasion armour.boots-rare Beast Pace runes=0/0: pob 222 trade 209
+  ERR armour.chest-rare Havoc Jack: Classes/ItemsTab.lua:2693: attempt to index field 'base' (a nil value)
+  ERR armour.chest-rare Empyrean Cloak: Classes/ItemsTab.lua:2693: attempt to index field 'base' (a nil value)
+  es armour.gloves-rare Dire Caress runes=0/0: pob 87 trade 85
+  evasion armour.gloves-rare Pain Claw runes=0/0: pob 148 trade 139
+  armour armour.gloves-rare Demon Touch runes=0/0: pob 113 trade 107
+  es armour.gloves-rare Demon Touch runes=0/0: pob 32 trade 30
+  armour armour.gloves-rare Dire Mitts runes=0/0: pob 166 trade 157
+  es armour.gloves-rare Dire Mitts runes=0/0: pob 47 trade 45
+  es armour.helmet-rare Mind Cowl runes=1/3: pob 323 trade 327
+  armour armour.helmet-rare Vortex Horn runes=0/0: pob 605 trade 615

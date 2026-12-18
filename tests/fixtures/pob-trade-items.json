@@ -1,0 +1,1944 @@
+{
+ "source": "trade2 fetch, Conquerors of Wraeclast, 2026-12-18; listing data removed; expected = experiment converter validated against PoB2 0.26.0 (254/254 local stats)",
+ "cases": [
+  {
+   "why": "runes + granted skill gem socket",
+   "item": {
+    "name": "Spirit Span",
+    "typeLine": "Charmed Shoes",
+    "baseType": "Charmed Shoes",
+    "rarity": "Rare",
+    "ilvl": 82,
+    "properties": [
+     {
+      "name": "Boots",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Quality]",
+      "values": [
+       [
+        "+20%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 6
+     },
+     {
+      "name": "[Evasion|Evasion Rating]",
+      "values": [
+       [
+        "361",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 17
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "118",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [
+     {
+      "typeLine": "Farrul's Rune of the Chase",
+      "socket": 0
+     },
+     {
+      "typeLine": "Decompose",
+      "support": false
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Grants Skill: Decompose",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_3945050822",
+      "mods": [
+       {
+        "name": "of Blood",
+        "tier": "S1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "35% increased Movement Speed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_2250533757",
+      "mods": [
+       {
+        "name": "Hellion's",
+        "tier": "P1",
+        "level": 82,
+        "magnitudes": [
+         {
+          "min": "35",
+          "max": "35"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+46 to [Evasion] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_53045048",
+      "mods": [
+       {
+        "name": "Sylph's",
+        "tier": "P2",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "42",
+          "max": "64"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+18 to maximum [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4052037485",
+      "mods": [
+       {
+        "name": "Sylph's",
+        "tier": "P2",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "16",
+          "max": "21"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "73% increased [Evasion] and [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1999113824",
+      "mods": [
+       {
+        "name": "Evanescent",
+        "tier": "P3",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "68",
+          "max": "79"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "18% increased [ItemRarity|Rarity of Items] found",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3917489142",
+      "mods": [
+       {
+        "name": "of Archaeology",
+        "tier": "S1",
+        "level": 40,
+        "magnitudes": [
+         {
+          "min": "15",
+          "max": "18"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+23 to [Intelligence|Intelligence]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_328541901",
+      "mods": [
+       {
+        "name": "of the Philosopher",
+        "tier": "S4",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "runeMods": [
+     {
+      "description": "5% increased Movement Speed",
+      "domain": "rune",
+      "hash": "stat.rune.stat_2250533757"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: 10% increased [CooldownRecovery|Cooldown Recovery Rate]",
+      "domain": "rune",
+      "hash": "stat.rune.stat_232299587"
+     }
+    ],
+    "fractured": true
+   },
+   "expected": "Rarity: RARE\nSpirit Span\nCharmed Shoes\nItem Level: 82\nQuality: 20\nSockets: S\nRune: Farrul's Rune of the Chase\nImplicits: 0\n{fractured}Grants Skill: Decompose\n35% increased Movement Speed\n+46 to Evasion Rating\n+18 to maximum Energy Shield\n73% increased Evasion and Energy Shield\n18% increased Rarity of Items found\n+23 to Intelligence"
+  },
+  {
+   "why": "fractured + forgemark in explicitMods",
+   "item": {
+    "name": "Morbid Shroud",
+    "typeLine": "Scale Mail",
+    "baseType": "Scale Mail",
+    "rarity": "Rare",
+    "ilvl": 82,
+    "properties": [
+     {
+      "name": "Body Armour",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Armour]",
+      "values": [
+       [
+        "306",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 16
+     },
+     {
+      "name": "[Evasion|Evasion Rating]",
+      "values": [
+       [
+        "268",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 17
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "+200 to maximum Life",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_3299347043",
+      "mods": [
+       {
+        "name": "Rapturous",
+        "tier": "P2",
+        "level": 75,
+        "magnitudes": [
+         {
+          "min": "200",
+          "max": "224"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "35% reduced [Attributes|Attribute] Requirements",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_3639275092",
+      "mods": [
+       {
+        "name": "of the Proficient",
+        "tier": "S1",
+        "level": 60,
+        "magnitudes": [
+         {
+          "min": "-35",
+          "max": "-35"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[Forgemark|Greater Forgemark]",
+      "flags": {
+       "fractured": true,
+       "forgemark": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.forgemarked|5",
+      "mods": [
+       {
+        "tier": "S1",
+        "magnitudes": [
+         {
+          "min": 1,
+          "max": 1
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+142 to [Armour|Armour]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3484657501",
+      "mods": [
+       {
+        "name": "Adaptable",
+        "tier": "P2",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "128",
+          "max": "149"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+121 to [Evasion] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_53045048",
+      "mods": [
+       {
+        "name": "Adaptable",
+        "tier": "P2",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "120",
+          "max": "141"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+17% to Lightning and Chaos Resistances",
+      "flags": {
+       "desecrated": true
+      },
+      "domain": "desecrated",
+      "hash": "stat.desecrated.stat_3465022881",
+      "mods": [
+       {
+        "name": "of Ulaman",
+        "tier": "S1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "13",
+          "max": "17"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "desecrated": true,
+    "fractured": true
+   },
+   "expected": "Rarity: RARE\nMorbid Shroud\nScale Mail\nItem Level: 82\nImplicits: 0\n{fractured}+200 to maximum Life\n{fractured}35% reduced Attribute Requirements\n+142 to Armour\n+121 to Evasion Rating\n{desecrated}+17% to Lightning and Chaos Resistances"
+  },
+  {
+   "why": "nameless rare",
+   "item": {
+    "name": "",
+    "typeLine": "Spined Bracers",
+    "baseType": "Spined Bracers",
+    "rarity": "Rare",
+    "ilvl": 48,
+    "properties": [
+     {
+      "name": "Gloves",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Evasion|Evasion Rating]",
+      "values": [
+       [
+        "79",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 17
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nSpined Bracers\nSpined Bracers\nItem Level: 48\nImplicits: 0"
+  },
+  {
+   "why": "desecrated",
+   "item": {
+    "name": "Entropy League",
+    "typeLine": "Luxurious Slippers",
+    "baseType": "Luxurious Slippers",
+    "rarity": "Rare",
+    "ilvl": 83,
+    "properties": [
+     {
+      "name": "Boots",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Quality]",
+      "values": [
+       [
+        "+20%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 6
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "381",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [
+     {
+      "typeLine": "Greater Iron Rune",
+      "socket": 0
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Immune to Chill",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_3510243006",
+      "mods": [
+       {
+        "name": "of Blood",
+        "tier": "S1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+50 to maximum [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4052037485",
+      "mods": [
+       {
+        "name": "Blazing",
+        "tier": "P1",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "48",
+          "max": "60"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "99% increased [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4015621042",
+      "mods": [
+       {
+        "name": "Unassailable",
+        "tier": "P1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "92",
+          "max": "100"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+27% to [Resistances|Cold Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4220027924",
+      "mods": [
+       {
+        "name": "of the Walrus",
+        "tier": "S4",
+        "level": 50,
+        "magnitudes": [
+         {
+          "min": "26",
+          "max": "30"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "31% increased [EnergyShield|Energy Shield]",
+      "flags": {
+       "desecrated": true
+      },
+      "domain": "desecrated",
+      "hash": "stat.desecrated.stat_4015621042",
+      "mods": [
+       {
+        "name": "Naga's",
+        "tier": "P3",
+        "level": 48,
+        "magnitudes": [
+         {
+          "min": "27",
+          "max": "32"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+55 to [StunThreshold|Stun Threshold]",
+      "flags": {
+       "desecrated": true
+      },
+      "domain": "desecrated",
+      "hash": "stat.desecrated.stat_915769802",
+      "mods": [
+       {
+        "name": "Naga's",
+        "tier": "P3",
+        "level": 48,
+        "magnitudes": [
+         {
+          "min": "41",
+          "max": "63"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "60% increased effect of Socketed [Augment] Items",
+      "flags": {
+       "crafted": true
+      },
+      "domain": "crafted",
+      "hash": "stat.crafted.stat_2081918629",
+      "mods": [
+       {
+        "name": "of the Essence",
+        "tier": "S1",
+        "magnitudes": [
+         {
+          "min": "60",
+          "max": "60"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "runeMods": [
+     {
+      "description": "28% increased [Armour|Armour], [Evasion|Evasion] and [EnergyShield|Energy Shield]",
+      "domain": "rune",
+      "hash": "stat.rune.stat_3523867985"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: +32 to maximum Life",
+      "domain": "rune",
+      "hash": "stat.rune.stat_2280525771"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: +32 to maximum Mana",
+      "domain": "rune",
+      "hash": "stat.rune.stat_2926029365"
+     }
+    ],
+    "desecrated": true,
+    "fractured": true
+   },
+   "expected": "Rarity: RARE\nEntropy League\nLuxurious Slippers\nItem Level: 83\nQuality: 20\nSockets: S\nRune: Greater Iron Rune\nImplicits: 0\n{fractured}Immune to Chill\n+50 to maximum Energy Shield\n99% increased Energy Shield\n+27% to Cold Resistance\n{desecrated}31% increased Energy Shield\n{desecrated}+55 to Stun Threshold\n60% increased effect of Socketed Augment Items"
+  },
+  {
+   "why": "corrupted",
+   "item": {
+    "name": "Victory Beam",
+    "typeLine": "Graceful Quarterstaff",
+    "baseType": "Graceful Quarterstaff",
+    "rarity": "Rare",
+    "ilvl": 62,
+    "properties": [
+     {
+      "name": "[Quarterstaff]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "42-78",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "[ElementalDamage|Elemental] Damage",
+      "values": [
+       [
+        "51-77",
+        4
+       ],
+       [
+        "19-30",
+        5
+       ],
+       [
+        "3-90",
+        6
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "17.40%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.35",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [],
+    "implicitMods": [
+     {
+      "description": "Gain 1 [Tailwind] after expending a total of 10 [Combo]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_518587835",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "10",
+          "max": "10"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Adds 51 to 77 [Fire|Fire] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_709508406",
+      "mods": [
+       {
+        "name": "Incinerating",
+        "tier": "P4",
+        "level": 60,
+        "magnitudes": [
+         {
+          "min": "51",
+          "max": "64"
+         },
+         {
+          "min": "77",
+          "max": "98"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 19 to 30 [Cold|Cold] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1037193709",
+      "mods": [
+       {
+        "name": "Frigid",
+        "tier": "P7",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "15",
+          "max": "22"
+         },
+         {
+          "min": "23",
+          "max": "32"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 3 to 90 [Lightning|Lightning] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3336890334",
+      "mods": [
+       {
+        "name": "Arcing",
+        "tier": "P5",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "6"
+         },
+         {
+          "min": "85",
+          "max": "112"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+3 to Level of all [Melee|Melee] Skills",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_9187492",
+      "mods": [
+       {
+        "name": "of Conflict",
+        "tier": "S3",
+        "level": 36,
+        "magnitudes": [
+         {
+          "min": "3",
+          "max": "3"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[LifeLeech|Leeches] 6.21% of [Physical|Physical] Damage as Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_55876295",
+      "mods": [
+       {
+        "name": "of the Locust",
+        "tier": "S4",
+        "level": 21,
+        "magnitudes": [
+         {
+          "min": "6",
+          "max": "6.9"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "45% increased [Critical|Critical Hit] Chance",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_2375316951",
+      "mods": [
+       {
+        "name": "of Calamity",
+        "tier": "S3",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "37",
+          "max": "46"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "corrupted": true
+   },
+   "expected": "Rarity: RARE\nVictory Beam\nGraceful Quarterstaff\nItem Level: 62\nSockets: S\nImplicits: 1\nGain 1 Tailwind after expending a total of 10 Combo\nAdds 51 to 77 Fire Damage\nAdds 19 to 30 Cold Damage\nAdds 3 to 90 Lightning Damage\n+3 to Level of all Melee Skills\nLeeches 6.21% of Physical Damage as Life\n45% increased Critical Hit Chance\nCorrupted"
+  },
+  {
+   "why": "quality weapon with implicit",
+   "item": {
+    "name": "Ghoul Twine",
+    "typeLine": "Warbow",
+    "baseType": "Warbow",
+    "rarity": "Rare",
+    "ilvl": 82,
+    "properties": [
+     {
+      "name": "[Bow]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Quality]",
+      "values": [
+       [
+        "+40%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 6
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "108-181",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "[ElementalDamage|Elemental] Damage",
+      "values": [
+       [
+        "33-48",
+        4
+       ],
+       [
+        "2-55",
+        6
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.10",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     },
+     {
+      "group": 1,
+      "type": "rune"
+     },
+     {
+      "group": 2,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [
+     {
+      "typeLine": "Greater Iron Rune",
+      "socket": 0
+     },
+     {
+      "typeLine": "Greater Iron Rune",
+      "socket": 1
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "+20% to Maximum [Quality]",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_2039822488",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "50% reduced Projectile Range",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_3398402065",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "-50",
+          "max": "-50"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Adds 33 to 48 [Fire|Fire] Damage",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_709508406",
+      "mods": [
+       {
+        "name": "Scorching",
+        "tier": "P5",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "25",
+          "max": "33"
+         },
+         {
+          "min": "38",
+          "max": "54"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[LifeLeech|Leeches] 9.08% of [Physical|Physical] Damage as Life",
+      "flags": {
+       "fractured": true,
+       "forgemarked": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.stat_55876295",
+      "mods": [
+       {
+        "name": "of the Vampire",
+        "tier": "S1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "9",
+          "max": "9.9"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[Forgemark|Greater Forgemark]",
+      "flags": {
+       "fractured": true,
+       "forgemark": true
+      },
+      "domain": "fractured",
+      "hash": "stat.fractured.forgemarked|2",
+      "mods": [
+       {
+        "tier": "S1",
+        "magnitudes": [
+         {
+          "min": 1,
+          "max": 1
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "32% increased [Physical] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1509134228",
+      "mods": [
+       {
+        "name": "Reaver's",
+        "tier": "P6",
+        "level": 23,
+        "magnitudes": [
+         {
+          "min": "25",
+          "max": "34"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 2 to 55 [Lightning|Lightning] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3336890334",
+      "mods": [
+       {
+        "name": "Sparking",
+        "tier": "P6",
+        "level": 46,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "3"
+         },
+         {
+          "min": "55",
+          "max": "60"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+65 to [Accuracy|Accuracy] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_691932474",
+      "mods": [
+       {
+        "name": "Reaver's",
+        "tier": "P6",
+        "level": 23,
+        "magnitudes": [
+         {
+          "min": "47",
+          "max": "72"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+4 to Level of all [Projectile] Skills",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1202301673",
+      "mods": [
+       {
+        "name": "of the Sniper",
+        "tier": "S1",
+        "level": 81,
+        "magnitudes": [
+         {
+          "min": "4",
+          "max": "4"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "runeMods": [
+     {
+      "description": "36% increased [Physical] Damage",
+      "domain": "rune",
+      "hash": "stat.rune.stat_1509134228"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: 40% increased effect of [ArmourBreak|Fully Broken Armour]",
+      "domain": "rune",
+      "hash": "stat.rune.stat_1039491398"
+     }
+    ],
+    "fractured": true
+   },
+   "expected": "Rarity: RARE\nGhoul Twine\nWarbow\nItem Level: 82\nQuality: 40\nSockets: S S S\nRune: Greater Iron Rune\nRune: Greater Iron Rune\nImplicits: 2\n+20% to Maximum Quality\n50% reduced Projectile Range\n{fractured}Adds 33 to 48 Fire Damage\n{fractured}Leeches 9.08% of Physical Damage as Life\n32% increased Physical Damage\nAdds 2 to 55 Lightning Damage\n+65 to Accuracy Rating\n+4 to Level of all Projectile Skills"
+  },
+  {
+   "why": "rune-socketed armour",
+   "item": {
+    "name": "Havoc Jack",
+    "typeLine": "Runeforged Scholar's Raiment",
+    "baseType": "Runeforged Scholar's Raiment",
+    "rarity": "Rare",
+    "ilvl": 65,
+    "properties": [
+     {
+      "name": "Body Armour",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Quality]",
+      "values": [
+       [
+        "+20%",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 6
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "169",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     },
+     {
+      "name": "[Ward|Runic Ward]",
+      "values": [
+       [
+        "140",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 54
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     },
+     {
+      "group": 1,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [
+     {
+      "typeLine": "Greater Body Rune",
+      "socket": 0
+     },
+     {
+      "typeLine": "Greater Body Rune",
+      "socket": 1
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "+28 to maximum [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4052037485",
+      "mods": [
+       {
+        "name": "Glittering",
+        "tier": "P9",
+        "level": 16,
+        "magnitudes": [
+         {
+          "min": "25",
+          "max": "30"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+48 to [Spirit|Spirit]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3981240776",
+      "mods": [
+       {
+        "name": "Countess'",
+        "tier": "P4",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "47",
+          "max": "50"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+8 to [Intelligence|Intelligence]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_328541901",
+      "mods": [
+       {
+        "name": "of the Pupil",
+        "tier": "S8",
+        "magnitudes": [
+         {
+          "min": "5",
+          "max": "8"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+19% to [Resistances|Fire Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3372524247",
+      "mods": [
+       {
+        "name": "of the Drake",
+        "tier": "S6",
+        "level": 24,
+        "magnitudes": [
+         {
+          "min": "16",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+32% to [Resistances|Cold Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4220027924",
+      "mods": [
+       {
+        "name": "of the Polar Bear",
+        "tier": "S3",
+        "level": 60,
+        "magnitudes": [
+         {
+          "min": "31",
+          "max": "35"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "13 to 22 [Physical|Physical] [Thorns|Thorns] damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_2881298780",
+      "mods": [
+       {
+        "name": "Barbed",
+        "tier": "P5",
+        "level": 19,
+        "magnitudes": [
+         {
+          "min": "11",
+          "max": "16"
+         },
+         {
+          "min": "17",
+          "max": "23"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "runeMods": [
+     {
+      "description": "+150 to maximum Life",
+      "domain": "rune",
+      "hash": "stat.rune.stat_3299347043"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: +40 to maximum Life",
+      "domain": "rune",
+      "hash": "stat.rune.stat_2280525771"
+     },
+     {
+      "description": "[ShamanOnlyMods|Bonded]: +40 to maximum Mana",
+      "domain": "rune",
+      "hash": "stat.rune.stat_2926029365"
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nHavoc Jack\nRuneforged Scholar's Raiment\nItem Level: 65\nQuality: 20\nSockets: S S\nRune: Greater Body Rune\nRune: Greater Body Rune\nImplicits: 0\n+28 to maximum Energy Shield\n+48 to Spirit\n+8 to Intelligence\n+19% to Fire Resistance\n+32% to Cold Resistance\n13 to 22 Physical Thorns damage"
+  },
+  {
+   "why": "plain rare boots",
+   "item": {
+    "name": "Damnation Spur",
+    "typeLine": "Feathered Sandals",
+    "baseType": "Feathered Sandals",
+    "rarity": "Rare",
+    "ilvl": 53,
+    "properties": [
+     {
+      "name": "Boots",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "41",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "20% increased Movement Speed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_2250533757",
+      "mods": [
+       {
+        "name": "Stallion's",
+        "tier": "P4",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+82 to maximum Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3299347043",
+      "mods": [
+       {
+        "name": "Robust",
+        "tier": "P4",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "80",
+          "max": "99"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+18 to maximum Mana",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1050105434",
+      "mods": [
+       {
+        "name": "Cobalt",
+        "tier": "P8",
+        "level": 6,
+        "magnitudes": [
+         {
+          "min": "15",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+21 to [Intelligence|Intelligence]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_328541901",
+      "mods": [
+       {
+        "name": "of the Philosopher",
+        "tier": "S4",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "9.6 Life Regeneration per second",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3325883026",
+      "mods": [
+       {
+        "name": "of the Troll",
+        "tier": "S3",
+        "level": 35,
+        "magnitudes": [
+         {
+          "min": "9.1",
+          "max": "13"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+31 to [StunThreshold|Stun Threshold]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_915769802",
+      "mods": [
+       {
+        "name": "of Stone Skin",
+        "tier": "S9",
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "30",
+          "max": "49"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nDamnation Spur\nFeathered Sandals\nItem Level: 53\nImplicits: 0\n20% increased Movement Speed\n+82 to maximum Life\n+18 to maximum Mana\n+21 to Intelligence\n9.6 Life Regeneration per second\n+31 to Stun Threshold"
+  },
+  {
+   "why": "shield",
+   "item": {
+    "name": "Wrath Emblem",
+    "typeLine": "Sacred Focus",
+    "baseType": "Sacred Focus",
+    "rarity": "Rare",
+    "ilvl": 77,
+    "properties": [
+     {
+      "name": "[Focus]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "275",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "+75 to maximum [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4052037485",
+      "mods": [
+       {
+        "name": "Scintillating",
+        "tier": "P2",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "74",
+          "max": "80"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+63 to maximum Mana",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1050105434",
+      "mods": [
+       {
+        "name": "Cerulean",
+        "tier": "P7",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "55",
+          "max": "64"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "30% reduced [Attributes|Attribute] Requirements",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3639275092",
+      "mods": [
+       {
+        "name": "of the Skilled",
+        "tier": "S2",
+        "level": 52,
+        "magnitudes": [
+         {
+          "min": "-30",
+          "max": "-30"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+8% to [Resistances|Fire Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3372524247",
+      "mods": [
+       {
+        "name": "of the Whelpling",
+        "tier": "S8",
+        "magnitudes": [
+         {
+          "min": "6",
+          "max": "10"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+38% to [Resistances|Cold Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4220027924",
+      "mods": [
+       {
+        "name": "of the Ice",
+        "tier": "S2",
+        "level": 71,
+        "magnitudes": [
+         {
+          "min": "36",
+          "max": "40"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "76% increased [EnergyShield|Energy Shield]",
+      "flags": {
+       "crafted": true
+      },
+      "domain": "crafted",
+      "hash": "stat.crafted.stat_4015621042",
+      "mods": [
+       {
+        "name": "Dauntless",
+        "tier": "P3",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "68",
+          "max": "79"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nWrath Emblem\nSacred Focus\nItem Level: 77\nImplicits: 0\n+75 to maximum Energy Shield\n+63 to maximum Mana\n30% reduced Attribute Requirements\n+8% to Fire Resistance\n+38% to Cold Resistance\n76% increased Energy Shield"
+  },
+  {
+   "why": "focus",
+   "item": {
+    "name": "Dire Weaver",
+    "typeLine": "Sacred Focus",
+    "baseType": "Sacred Focus",
+    "rarity": "Rare",
+    "ilvl": 76,
+    "properties": [
+     {
+      "name": "[Focus]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "195",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "+83 to maximum [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4052037485",
+      "mods": [
+       {
+        "name": "Incandescent",
+        "tier": "P1",
+        "level": 70,
+        "magnitudes": [
+         {
+          "min": "81",
+          "max": "90"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "19% increased [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4015621042",
+      "mods": [
+       {
+        "name": "Serene",
+        "tier": "P5",
+        "level": 16,
+        "magnitudes": [
+         {
+          "min": "14",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+177 to maximum Mana",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1050105434",
+      "mods": [
+       {
+        "name": "Serene",
+        "tier": "P5",
+        "level": 16,
+        "magnitudes": [
+         {
+          "min": "9",
+          "max": "16"
+         }
+        ]
+       },
+       {
+        "name": "Blue",
+        "tier": "P1",
+        "level": 70,
+        "magnitudes": [
+         {
+          "min": "150",
+          "max": "164"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "58% increased [Critical|Critical Hit Chance] for [Spell|Spells]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_737908626",
+      "mods": [
+       {
+        "name": "of Ruin",
+        "tier": "S1",
+        "level": 59,
+        "magnitudes": [
+         {
+          "min": "54",
+          "max": "59"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+32 to [Intelligence|Intelligence]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_328541901",
+      "mods": [
+       {
+        "name": "of the Virtuoso",
+        "tier": "S1",
+        "level": 74,
+        "magnitudes": [
+         {
+          "min": "31",
+          "max": "33"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+20% to [Resistances|Lightning Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1671376347",
+      "mods": [
+       {
+        "name": "of the Storm",
+        "tier": "S6",
+        "level": 25,
+        "magnitudes": [
+         {
+          "min": "16",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nDire Weaver\nSacred Focus\nItem Level: 76\nImplicits: 0\n+83 to maximum Energy Shield\n19% increased Energy Shield\n+177 to maximum Mana\n58% increased Critical Hit Chance for Spells\n+32 to Intelligence\n+20% to Lightning Resistance"
+  },
+  {
+   "why": "crossbow",
+   "item": {
+    "name": "Glyph Core",
+    "typeLine": "Intricate Crossbow",
+    "baseType": "Intricate Crossbow",
+    "rarity": "Rare",
+    "ilvl": 73,
+    "properties": [
+     {
+      "name": "[Crossbow]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "42-145",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.65",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     },
+     {
+      "name": "[Reload] Time",
+      "values": [
+       [
+        "0.70",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 97
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "14% reduced Movement Speed Penalty from using Skills while moving",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_2590797182",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "-15",
+          "max": "-10"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "44% increased [Physical] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1509134228",
+      "mods": [
+       {
+        "name": "Mercenary's",
+        "tier": "P5",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "35",
+          "max": "44"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+89 to [Accuracy|Accuracy] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_691932474",
+      "mods": [
+       {
+        "name": "Mercenary's",
+        "tier": "P5",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "73",
+          "max": "97"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "15% reduced [Attributes|Attribute] Requirements",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3639275092",
+      "mods": [
+       {
+        "name": "of the Worthy",
+        "tier": "S5",
+        "level": 24,
+        "magnitudes": [
+         {
+          "min": "-15",
+          "max": "-15"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[LifeLeech|Leeches] 9.25% of [Physical|Physical] Damage as Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_55876295",
+      "mods": [
+       {
+        "name": "of the Vampire",
+        "tier": "S1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "9",
+          "max": "9.9"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Gain 22 Mana per enemy killed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1368271171",
+      "mods": [
+       {
+        "name": "of Siphoning",
+        "tier": "S3",
+        "level": 56,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "27"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nGlyph Core\nIntricate Crossbow\nItem Level: 73\nImplicits: 1\n14% reduced Movement Speed Penalty from using Skills while moving\n44% increased Physical Damage\n+89 to Accuracy Rating\n15% reduced Attribute Requirements\nLeeches 9.25% of Physical Damage as Life\nGain 22 Mana per enemy killed"
+  }
+ ]
+}

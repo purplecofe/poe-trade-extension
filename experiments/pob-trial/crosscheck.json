@@ -1,0 +1,16 @@
+{
+ "checks": 66,
+ "agree": 65,
+ "disagreements": [
+  {
+   "build": "b5",
+   "item": 61,
+   "slot": "Weapon 1 Swap",
+   "stat": "CombinedDPS",
+   "mine": -84.212,
+   "pob2": -86.33,
+   "pob2Base": 106563.75,
+   "myBase": 106563.75415329
+  }
+ ]
+}

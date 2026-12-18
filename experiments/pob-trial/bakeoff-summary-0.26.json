@@ -1,0 +1,47 @@
+{
+ "timing": {
+  "native026": {
+   "builds": 10,
+   "coldMs": "4599 (3775–6087)",
+   "initMs": "2107 (1790–2537)",
+   "buildLoadMs": "745 (492–1261)",
+   "perSlotCompareMs_cold": "6.0",
+   "perSlotCompareMs_warm": "5.0",
+   "rssMB": "646"
+  },
+  "wasi026": {
+   "builds": 10,
+   "coldMs": "9760 (7566–13231)",
+   "initMs": "4285 (3080–4691)",
+   "buildLoadMs": "1182 (759–1877)",
+   "perSlotCompareMs_cold": "24.1",
+   "perSlotCompareMs_warm": "22.3",
+   "rssMB": "630"
+  },
+  "wasmfix026": {
+   "builds": 10,
+   "coldMs": "8999 (7663–10949)",
+   "initMs": "2549 (2344–3040)",
+   "buildLoadMs": "660 (504–948)",
+   "perSlotCompareMs_cold": "15.0",
+   "perSlotCompareMs_warm": "15.0",
+   "rssMB": "888"
+  }
+ },
+ "correctness": {
+  "wasi026": {
+   "comparedValues": 13860,
+   "mismatches": 0,
+   "errorMismatch": 0,
+   "maxRelDiff": 0,
+   "sample": []
+  },
+  "wasmfix026": {
+   "comparedValues": 13860,
+   "mismatches": 0,
+   "errorMismatch": 0,
+   "maxRelDiff": 0,
+   "sample": []
+  }
+ }
+}

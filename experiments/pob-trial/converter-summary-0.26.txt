@@ -1,0 +1,16 @@
+
+== 026: items 150, errors 0, unknown base 0, mod lines 873, unparsed 30 (3.4%)
+local stat match (matched/checked): armour 14/14, evasion 18/18, es 42/42, phys 60/60, aps 60/60, crit 60/60
+top unparsed: 3× 50% reduced Projectile Range
+  3× Freeze you inflict can be Consumed +1 times before being removed
+  2× Bow Attacks have +50% Surpassing chance to fire an additional Projectile
+  2× Breaks 181 Armour on Hit
+  1× Generate 1 Glory when Hit by an Enemy
+  1× Mark Skills have +1 to Limit
+  1× Bow Rain Skills fire 50% increased number of Projectiles
+  1× Bow Attacks have +36% Surpassing chance to fire an additional Projectile
+  1× Bow Attacks have +197% Surpassing chance to fire an additional Projectile
+  1× Bow Attacks have +145% Surpassing chance to fire an additional Projectile
+  1× Projectile Attacks have 35% chance to Chain
+  1× Bolts Pierce 1 additional target
+mismatches: 

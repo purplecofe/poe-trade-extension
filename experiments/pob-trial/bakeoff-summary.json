@@ -1,0 +1,31 @@
+{
+ "timing": {
+  "native": {
+   "builds": 10,
+   "coldMs": "5222 (4529–6799)",
+   "initMs": "3140 (2820–3416)",
+   "buildLoadMs": "580 (483–2319)",
+   "perSlotCompareMs_cold": "5.0",
+   "perSlotCompareMs_warm": "4.0",
+   "rssMB": "642"
+  },
+  "wasmfix": {
+   "builds": 10,
+   "coldMs": "11126 (9952–15033)",
+   "initMs": "4449 (4112–4650)",
+   "buildLoadMs": "894 (668–4276)",
+   "perSlotCompareMs_cold": "18.5",
+   "perSlotCompareMs_warm": "19.0",
+   "rssMB": "855"
+  }
+ },
+ "correctness": {
+  "wasmfix": {
+   "comparedValues": 12636,
+   "mismatches": 0,
+   "errorMismatch": 0,
+   "maxRelDiff": 0,
+   "sample": []
+  }
+ }
+}
