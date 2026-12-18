@@ -348,7 +348,7 @@ export function createShadowDrawer({
     pobEditing: false,
     pobCodeDraft: '',
     pobConfirmClear: false,
-    pobItem: null // { name, summary } of the item whose badge was clicked
+    pobItem: null // { name, summary } of the item whose 比較 button was clicked
   };
 
   let toastTimer = null;
@@ -899,7 +899,7 @@ export function createShadowDrawer({
       sections.push(
         state.pobItem
           ? renderPobItem(state.pobItem)
-          : el('p', { className: 'empty', textContent: '點擊搜尋結果上的 PoB 標籤，查看換上該物品的完整差值。' })
+          : el('p', { className: 'empty', textContent: '滑鼠移到搜尋結果上，點左下角的「比較」，查看換上該物品的完整差值。' })
       );
     }
     return sections;
@@ -907,7 +907,9 @@ export function createShadowDrawer({
 
   function renderPobItem({ name, summary }) {
     const children = [el('p', { className: 'pob-title', textContent: name })];
-    if (summary.status === 'pending') children.push(el('p', { className: 'pob-sub', textContent: '計算中…' }));
+    if (summary.status === 'unsupported') {
+      children.push(el('p', { className: 'pob-sub', textContent: `PoB 不認得這件物品的基底（${summary.detail}），無法比較。` }));
+    }
     if (summary.status === 'error') {
       children.push(el('p', { className: 'pob-error', textContent: `PoB 無法比較這件物品：${summary.detail || summary.error}` }));
     }
@@ -1192,7 +1194,7 @@ export function createShadowDrawer({
       }
     },
     notify: showToast,
-    // Badge click: show the full comparison for one item.
+    // 比較 button: show one item's full comparison, or with null just the PoB tab (to import a build).
     showPobItem(pobItem) {
       state.pobItem = pobItem;
       if (state.activeTab !== 'pob') selectTab('pob');

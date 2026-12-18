@@ -1,5 +1,6 @@
 import { formatEquivalentPrice } from '../core/currency.js';
 import { matchModToFilters } from '../core/highlighter.js';
+import { formatPct, trend } from '../core/pob-delta.js';
 import {
   formatCategoryGroupLabel,
   formatTierOptionLabel,
@@ -495,6 +496,64 @@ export function extractDomPrice(priceEl, dict) {
   if (!Number.isFinite(amount) || amount <= 0) return null;
 
   return { amount, currency: currencyId };
+}
+
+// Label and tooltip of the PoB compare button in each state.
+const POB_BUTTON_VIEWS = {
+  'no-build': () => ({ parts: [['比較']], title: '請先在側欄 PoB 分頁匯入構築' }),
+  idle: () => ({ parts: [['比較']], title: '用 PoB 計算換上這件物品後的 DPS 與 EHP 變化' }),
+  pending: () => ({ parts: [['計算中…']], title: 'PoB 計算中' }),
+  'no-slot': () => ({ parts: [['無可用槽位']], title: '目前武器組沒有可放這件物品的槽位（點擊查看）' }),
+  error: ({ error, detail }) => ({ parts: [['無法比較']], title: `PoB 無法比較：${detail || error}（點擊重試）` }),
+  ok: ({ best, unparsed }) => {
+    const notes = [...best.warnings, unparsed.length ? `${unparsed.length} 行詞綴 PoB 無法解析` : ''].filter(Boolean);
+    return {
+      parts: [
+        [`DPS ${formatPct(best.dps)}`, trend(best.dps)],
+        [`EHP ${formatPct(best.ehp)}`, trend(best.ehp)],
+        ...(notes.length ? [['⚠', 'warn']] : [])
+      ],
+      title: [`換上${best.slotLabel}`, ...notes, '（點擊查看完整比較）'].join('\n')
+    };
+  }
+};
+
+// PoB compare button, right after the site's own row buttons (.left > .refresh, .copy, .searchBy).
+// `pob` is { hasBuild, convertible, state }: state is undefined until the item is compared, then
+// { status: 'pending' } or a summarizePobResult() result.
+export function patchPobButton(doc, rowEl, { hasBuild, convertible, state }) {
+  const existing = rowEl.querySelector('.poe2zh-pob-compare');
+  if (!convertible || state?.status === 'unsupported') {
+    existing?.remove();
+    return;
+  }
+  const key = hasBuild ? state?.status || 'idle' : 'no-build';
+  const view = { key, ...POB_BUTTON_VIEWS[key](state) };
+
+  let button = existing;
+  if (!button) {
+    button = doc.createElement('button');
+    button.setAttribute('type', 'button');
+    button.className = 'poe2zh-pob-compare';
+  }
+  const searchBy = rowEl.querySelector('.searchBy');
+  if (searchBy ? searchBy.nextSibling !== button : !button.parentNode) {
+    const parent = searchBy?.parentNode || rowEl.querySelector('.left') || rowEl;
+    parent.insertBefore(button, searchBy ? searchBy.nextSibling : null);
+  }
+
+  const signature = JSON.stringify(view);
+  if (button.getAttribute('data-sig') === signature) return;
+  button.setAttribute('data-state', key);
+  button.title = view.title;
+  button.textContent = '';
+  for (const [text, tone] of view.parts) {
+    const span = doc.createElement('span');
+    if (tone) span.className = `poe2zh-pob-${tone}`;
+    span.textContent = text;
+    button.appendChild(span);
+  }
+  button.setAttribute('data-sig', signature);
 }
 
 export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict) {

@@ -6,12 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { parsePoeNinjaOverview } from '../src/core/currency.js';
 import { extractActiveFilters } from '../src/core/highlighter.js';
 import { normalizeFetchedEntry } from '../src/core/translator.js';
+import { summarizePobResult } from '../src/core/pob-delta.js';
 import {
   applyDisplayClasses,
   extractDomPrice,
   patchAllRows,
   patchInputPlaceholders,
   patchItemRow,
+  patchPobButton,
   patchUiLabels,
   syncDisplayModeText
 } from '../src/content/dom-patcher.js';
@@ -585,4 +587,69 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
 
   syncDisplayModeText(doc.body, 'en');
   assert.equal(optSearchSpan._textContent, 'Iron ');
+});
+
+test('PoB compare button follows .searchBy, labels each state, and stays single across repatches', () => {
+  const golden = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/pob-engine-golden.json'), 'utf8'));
+  const warrior = golden.builds['pob-build-warrior.xml'];
+  const mace = summarizePobResult(warrior.base.stats, warrior.items.find((i) => i.id === 'one-hand mace'));
+
+  const doc = createMockDom();
+  // The trade site's row: .left holds its hover buttons, then the item icon.
+  const addRow = (id, leftChildren) => {
+    const row = buildRowFromItem(doc, fetchItems.result[0], id);
+    const left = doc.createElement('div');
+    left.className = 'left';
+    for (const cls of leftChildren) {
+      const child = doc.createElement(cls === 'newItemContainer' ? 'div' : 'button');
+      child.className = cls;
+      left.appendChild(child);
+    }
+    row.insertBefore(left, row.children[0]);
+    doc.resultset.appendChild(row);
+    return { row, left };
+  };
+  const { row, left } = addRow('a', ['refresh', 'copy hidden', 'searchBy', 'newItemContainer']);
+  const buttons = () => row.querySelectorAll('.poe2zh-pob-compare');
+  const patchTwice = (pob) => {
+    patchPobButton(doc, row, pob);
+    patchPobButton(doc, row, pob);
+  };
+
+  patchTwice({ hasBuild: true, convertible: false });
+  assert.equal(buttons().length, 0, 'no button for items PoB cannot equip');
+
+  const cases = [
+    [{ hasBuild: false }, 'no-build', '比較', /請先在側欄 PoB 分頁匯入構築/],
+    [{ hasBuild: true }, 'idle', '比較', /DPS 與 EHP/],
+    [{ hasBuild: true, state: { status: 'pending' } }, 'pending', '計算中…', /計算中/],
+    [{ hasBuild: true, state: mace }, 'ok', 'DPS \u221239%EHP +1.4%⚠', /換上主手[\s\S]*1 行詞綴 PoB 無法解析/],
+    [{ hasBuild: true, state: { status: 'no-slot', unparsed: [] } }, 'no-slot', '無可用槽位', /沒有可放這件物品的槽位/],
+    [{ hasBuild: true, state: { status: 'error', error: 'ENGINE_ERROR' } }, 'error', '無法比較', /ENGINE_ERROR（點擊重試）/]
+  ];
+  for (const [pob, state, label, title] of cases) {
+    patchTwice({ convertible: true, ...pob });
+    assert.equal(buttons().length, 1, `${state}: one button`);
+    const [button] = buttons();
+    assert.equal(left.children[left.children.indexOf(row.querySelector('.searchBy')) + 1], button, `${state}: right after .searchBy`);
+    assert.equal(button.getAttribute('data-state'), state);
+    assert.equal(button.textContent, label);
+    assert.match(button.title, title);
+  }
+  // The ok label keeps the up/down colours.
+  patchTwice({ hasBuild: true, convertible: true, state: mace });
+  assert.deepEqual(
+    buttons()[0].children.map((c) => [c.textContent, c.className]),
+    [['DPS \u221239%', 'poe2zh-pob-down'], ['EHP +1.4%', 'poe2zh-pob-up'], ['⚠', 'poe2zh-pob-warn']]
+  );
+
+  patchTwice({ hasBuild: true, convertible: true, state: { status: 'unsupported', detail: 'Waystone' } });
+  assert.equal(buttons().length, 0, 'no button for bases PoB does not know');
+
+  // Without the site's .searchBy the button still lands in .left.
+  const bare = addRow('b', ['newItemContainer']);
+  patchPobButton(doc, bare.row, { hasBuild: true, convertible: true });
+  patchPobButton(doc, bare.row, { hasBuild: true, convertible: true });
+  assert.equal(bare.row.querySelectorAll('.poe2zh-pob-compare').length, 1);
+  assert.equal(bare.left.children.at(-1).className, 'poe2zh-pob-compare');
 });

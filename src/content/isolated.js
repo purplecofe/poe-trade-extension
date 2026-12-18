@@ -15,11 +15,14 @@ import {
   applyTierSelectChange,
   patchAllRows,
   patchInputPlaceholders,
+  patchPobButton,
   patchStatFilterTiers,
   patchUiLabels,
   syncDisplayModeText
 } from './dom-patcher.js';
 import { createShadowDrawer } from './shadow-drawer.js';
+import { tradeItemToPobText } from '../core/pob-item.js';
+import { summarizePobResult } from '../core/pob-delta.js';
 
 function detectLeagueFromUrl(urlString = window.location.href) {
   const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)/i.exec(urlString);
@@ -82,7 +85,9 @@ async function init() {
   let activeFilters = extractActiveFilters(null);
   let lastCapturedSearch = null;
   const itemsById = new Map();
-  let pobBuild = null; // { id, meta, stats } of the build the engine holds
+  let pobBuild = null; // { id, meta, stats } of the saved build
+  const pobItems = new Map(); // item id -> { name, text } for items PoB can equip; other rows get no button
+  const pobById = new Map(); // item id -> { status: 'pending' } or summarizePobResult(); absent = not compared
   let patchRunning = false;
   let patchDirty = false;
 
@@ -122,6 +127,7 @@ async function init() {
           dict: dictionary,
           win: window
         });
+        patchPobButtons();
       } while (patchDirty);
     } finally {
       patchRunning = false;
@@ -189,9 +195,53 @@ async function init() {
     onPobClear: clearPobBuild
   });
 
+  // Results belong to one build: a new build resets every button and computes nothing until clicked.
   function setPobBuild(build) {
     pobBuild = build || null;
+    pobById.clear();
     drawer.update({ pobBuild, pobItem: null });
+    patchPobButtons();
+  }
+
+  // PoB state only changes the compare buttons, so skip the full row patch (translation, prices, ...).
+  function patchPobButtons() {
+    for (const row of document.querySelectorAll('.resultset > div.row[data-id]')) {
+      const id = row.getAttribute('data-id');
+      patchPobButton(document, row, { hasBuild: Boolean(pobBuild), convertible: pobItems.has(id), state: pobById.get(id) });
+    }
+  }
+
+  function showPobItem(id) {
+    drawer.showPobItem({ name: pobItems.get(id).name, summary: pobById.get(id) });
+  }
+
+  async function comparePobItem(id) {
+    const buildId = pobBuild.id;
+    pobById.set(id, { status: 'pending' });
+    patchPobButtons();
+    const res = await chrome.runtime.sendMessage({
+      type: RUNTIME_TYPES.POB_COMPARE,
+      entries: [{ id, text: pobItems.get(id).text }]
+    });
+    if (pobBuild?.id !== buildId) return; // the build changed while PoB was computing
+    if (res?.ok && res.buildId !== buildId) {
+      // Another tab switched the build; the storage listener applies it and resets the buttons.
+      pobById.delete(id);
+    } else {
+      pobById.set(id, res?.ok ? summarizePobResult(pobBuild.stats, res.results[0]) : { status: 'error', error: res?.error || 'ENGINE_ERROR' });
+      showPobItem(id);
+    }
+    patchPobButtons();
+  }
+
+  function onPobButtonClick(id) {
+    if (!pobBuild) {
+      drawer.showPobItem(null); // the PoB tab, where the build is imported
+      return;
+    }
+    const status = pobById.get(id)?.status;
+    if (!status || status === 'error') comparePobItem(id);
+    else if (status !== 'pending') showPobItem(id);
   }
 
   async function importPobBuild(code) {
@@ -239,6 +289,11 @@ async function init() {
     }
   }
 
+  document.addEventListener('click', (event) => {
+    const id = event.target?.closest?.('.poe2zh-pob-compare')?.closest('.row')?.getAttribute('data-id');
+    if (id) onPobButtonClick(id);
+  });
+
   // Click on any price equivalent badge cycles target currency
   document.addEventListener('click', async (event) => {
     const badge = event.target?.closest?.('.poe2zh-price-eq');
@@ -271,6 +326,9 @@ async function init() {
         const normalized = normalizeFetchedEntry(rawEntry);
         if (normalized?.id) {
           itemsById.set(normalized.id, normalized);
+          const text = tradeItemToPobText(rawEntry.item);
+          const name = [rawEntry.item.name, rawEntry.item.typeLine].filter(Boolean).join(' ');
+          if (text) pobItems.set(normalized.id, { name, text });
         }
       }
       await repatchRows();
@@ -323,7 +381,7 @@ async function init() {
   let patchScheduled = false;
   let lastUrl = window.location.href;
   const OWN_NODES =
-    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select';
+    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-compare';
   const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
   const observer = new MutationObserver((mutations) => {
     // Ignore our own injected nodes and blanked direct text nodes

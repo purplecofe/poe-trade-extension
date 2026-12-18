@@ -1,4 +1,4 @@
-// Turns PoB engine output (base stats + per-slot stats) into what the badge and side panel show.
+// Turns PoB engine output (base stats + per-slot stats) into what the 比較 button and side panel show.
 
 const SLOT_LABELS = {
   'Weapon 1': '主手',
@@ -70,9 +70,9 @@ function score(delta) {
   return (delta.dps ?? 0) + (delta.ehp ?? 0);
 }
 
-// One engine result -> the summary a badge needs. `best` is the slot with the largest combined gain.
+// One engine result -> the summary the button and side panel need. `best` is the slot with the largest combined gain.
 export function summarizePobResult(base, result) {
-  // PoB does not know the base (waystones, tablets, new bases): no badge rather than a useless one.
+  // PoB does not know the base (waystones, tablets, new bases): no button rather than a useless one.
   if (result?.error === 'UNKNOWN_BASE') return { status: 'unsupported', detail: result.detail };
   if (!result?.ok) return { status: 'error', error: result?.error || 'ENGINE_ERROR', detail: result?.detail };
   if (result.slots.length === 0) return { status: 'no-slot', unparsed: result.unparsed };

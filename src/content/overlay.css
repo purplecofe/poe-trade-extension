@@ -226,3 +226,48 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   color: #e2c785;
   font-weight: 400;
 }
+
+/* PoB 比較按鈕：接在市集自己的列按鈕（.refresh／.copy／.searchBy）右邊，跟它們一樣以 .row 定位、底部對齊 */
+#trade .results .row .poe2zh-pob-compare {
+  position: absolute;
+  bottom: 8px;
+  left: 46px;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid #4c4331;
+  border-radius: 2px;
+  background: #14171f;
+  color: #e2c785;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#trade .results .row .copy:not(.hidden) + .searchBy + .poe2zh-pob-compare { left: 84px; }
+/* 未比較時跟市集按鈕一樣只在 hover 時出現；計算中與有結果時常駐 */
+#trade .results .row:hover .poe2zh-pob-compare,
+#trade .results .row .poe2zh-pob-compare:not([data-state="idle"], [data-state="no-build"]) { display: inline-flex; }
+/* 結果疊成兩行，寬度約減半，少蓋到右邊的物品文字 */
+#trade .results .row .poe2zh-pob-compare[data-state="ok"] {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 2px 6px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+#trade .results .row .poe2zh-pob-compare .poe2zh-pob-warn { grid-row: span 2; align-self: center; }
+#trade .results .row .poe2zh-pob-compare:hover { border-color: #c8963e; }
+#trade .results .row .poe2zh-pob-compare[data-state="no-build"] { opacity: 0.5; }
+#trade .results .row .poe2zh-pob-compare[data-state="pending"] { color: #9b9b96; cursor: progress; }
+.poe2zh-pob-up { color: #7fd17f; }
+.poe2zh-pob-down { color: #e07a6a; }
+.poe2zh-pob-flat { color: #9b9b96; }
+.poe2zh-pob-warn { color: #e0b04f; }
