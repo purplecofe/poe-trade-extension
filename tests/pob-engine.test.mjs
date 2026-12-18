@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { tradeItemToPobText } from '../src/core/pob-item.js';
+import { stripPoeMarkup } from '../src/core/translator.js';
+import { createPobRuntime } from '../src/pob/pob-runtime.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ENGINE = path.join(ROOT, '.cache/pob/engine');
+const fixture = (name) => path.join(ROOT, 'tests/fixtures', name);
+const { cases } = JSON.parse(fs.readFileSync(fixture('pob-trade-items.json'), 'utf8'));
+// Produced by experiments/pob-trial/gen-golden.mjs on PoB2's own LuaJIT build.
+const golden = JSON.parse(fs.readFileSync(fixture('pob-engine-golden.json'), 'utf8'));
+const entries = cases.map((c) => ({ id: c.why, text: tradeItemToPobText(c.item) }));
+
+const engineBuilt = fs.existsSync(path.join(ENGINE, 'engine.bin'));
+const skip = engineBuilt ? false : 'PoB engine not built; run `npm run build:pob`';
+
+let runtimePromise;
+function runtime() {
+  runtimePromise ??= (async () => {
+    const index = JSON.parse(fs.readFileSync(path.join(ENGINE, 'engine.idx.json'), 'utf8'));
+    const bundle = new Uint8Array(fs.readFileSync(path.join(ENGINE, 'engine.bin')));
+    return createPobRuntime({ wasmUri: path.join(ENGINE, 'glue.wasm'), index, bundle });
+  })();
+  return runtimePromise;
+}
+test.after(async () => {
+  if (runtimePromise) (await runtimePromise).close();
+});
+
+function assertStatsEqual(actual, expected, where) {
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), where);
+  for (const [key, want] of Object.entries(expected)) {
+    const got = actual[key];
+    const tol = Math.max(1e-9 * Math.abs(want), 1e-9);
+    assert.ok(Math.abs(got - want) <= tol, `${where} ${key}: got ${got}, want ${want}`);
+  }
+}
+
+for (const [buildName, want] of Object.entries(golden.builds)) {
+  test(`wasm PoB matches native PoB ${golden.pobVersion}: ${buildName}`, { skip }, async () => {
+    const pob = await runtime();
+    assert.equal(pob.pobVersion, golden.pobVersion);
+    const base = await pob.loadBuild(fs.readFileSync(fixture(buildName), 'utf8'));
+    assert.equal(base.ok, true, base.error);
+    assert.deepEqual(base.meta, want.base.meta);
+    assertStatsEqual(base.stats, want.base.stats, 'base');
+
+    const results = await pob.compare(entries);
+    assert.equal(results.length, want.items.length);
+    results.forEach((got, i) => {
+      const exp = want.items[i];
+      assert.equal(got.id, exp.id);
+      assert.equal(got.ok, true, `${got.id}: ${got.detail}`);
+      assert.deepEqual(got.unparsed, exp.unparsed, got.id);
+      assert.deepEqual(got.slots.map((s) => [s.slot, s.replacing]), exp.slots.map((s) => [s.slot, s.replacing]), got.id);
+      got.slots.forEach((s, j) => assertStatsEqual(s.stats, exp.slots[j].stats, `${got.id} ${s.slot}`));
+    });
+  });
+}
+
+test('compare reports an unknown base instead of throwing', { skip }, async () => {
+  const pob = await runtime();
+  await pob.loadBuild(fs.readFileSync(fixture('pob-build-warrior.xml'), 'utf8'));
+  const [result] = await pob.compare([{ id: 'x', text: 'Rarity: RARE\nNot An Item\nNo Such Base\nImplicits: 0' }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'UNKNOWN_BASE');
+});
+
+test('loadBuild reports invalid XML instead of throwing', { skip }, async () => {
+  const pob = await runtime();
+  for (const xml of ['<PathOfBuilding2><Build', '<PathOfBuilding><Build/></PathOfBuilding>']) {
+    const result = await pob.loadBuild(xml);
+    assert.equal(result.ok, false, xml);
+    assert.ok(result.error, xml);
+    assert.equal(result.restart, undefined, `${xml}: rejected before PoB saw it`);
+  }
+  const reloaded = await pob.loadBuild(fs.readFileSync(fixture('pob-build-warrior.xml'), 'utf8'));
+  assert.equal(reloaded.ok, true, 'a good build loads after a failed one');
+  assertStatsEqual(reloaded.stats, golden.builds['pob-build-warrior.xml'].base.stats, 'reloaded base');
+});
+
+// Independent oracle: the local defences and weapon stats PoB derives must equal what the trade site lists.
+const PROPERTY_STATS = {
+  Armour: ['armour'],
+  'Evasion Rating': ['evasion'],
+  'Energy Shield': ['energyShield'],
+  'Physical Damage': ['physMin', 'physMax'],
+  'Attacks per Second': ['attackRate'],
+  'Critical Hit Chance': ['critChance']
+};
+
+for (const { why, item } of cases) {
+  test(`PoB local stats equal trade-listed stats: ${why}`, { skip }, async () => {
+    const pob = await runtime();
+    const info = await pob.itemInfo(tradeItemToPobText(item));
+    assert.deepEqual(info, golden.itemInfo[why]);
+    let checked = 0;
+    for (const prop of item.properties || []) {
+      const keys = PROPERTY_STATS[stripPoeMarkup(prop.name)];
+      if (!keys) continue;
+      const listed = String(prop.values[0][0]).match(/[\d.]+/g).map(Number);
+      keys.forEach((key, k) => assert.equal(Math.round(info[key] * 100) / 100, listed[k], `${why} ${key}`));
+      checked++;
+    }
+    assert.ok(checked > 0, `${why}: no comparable trade property`);
+  });
+}

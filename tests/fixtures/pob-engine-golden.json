@@ -1,0 +1,1002 @@
+{
+ "pobVersion": "0.26.0",
+ "runtime": "PoB2 0.26.0 native LuaJIT (lua51.dll)",
+ "builds": {
+  "pob-build-warrior.xml": {
+   "base": {
+    "meta": {
+     "ascendancy": "Smith of Kitava",
+     "className": "Warrior",
+     "level": 100,
+     "mainSkill": "Shield Wall"
+    },
+    "ok": true,
+    "stats": {
+     "ChaosRes": 75,
+     "ColdRes": 75,
+     "Dex": 32,
+     "EnergyShield": 0,
+     "FireRes": 75,
+     "Int": 27,
+     "Life": 3595,
+     "LightningRes": 75,
+     "ReqDex": 25,
+     "ReqInt": 24,
+     "ReqStr": 163,
+     "SpiritUnreserved": -30,
+     "Str": 282,
+     "TotalDPS": 230068.92088123,
+     "TotalEHP": 85768.259779469
+    }
+   },
+   "items": [
+    {
+     "id": "runes + granted skill gem socket",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Apocalypse Pace, Ornate Greaves",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 57,
+        "ColdRes": 50,
+        "Dex": 32,
+        "EnergyShield": 153,
+        "FireRes": 75,
+        "Int": 50,
+        "Life": 3316,
+        "LightningRes": 75,
+        "ReqDex": 51,
+        "ReqInt": 51,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 245,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 63363.015340273
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "fractured + forgemark in explicitMods",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Exceptional Ornate Plate",
+       "slot": "Body Armour",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3184,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 24,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 235,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 42069.604534235
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "nameless rare",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Onslaught Paw, Knightly Mitts",
+       "slot": "Gloves",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3390,
+        "LightningRes": 75,
+        "ReqDex": 42,
+        "ReqInt": 24,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 282,
+        "TotalDPS": 176647.4842578,
+        "TotalEHP": 76475.727754531
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "desecrated",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Apocalypse Pace, Ornate Greaves",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 57,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 495,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3316,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 93,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 245,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 73955.477938962
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "corrupted",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Grim Batter, Marauding Mace",
+       "slot": "Weapon 1",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3487,
+        "LightningRes": 61,
+        "ReqDex": 80,
+        "ReqInt": 32,
+        "ReqStr": 157,
+        "SpiritUnreserved": -30,
+        "Str": 242,
+        "TotalDPS": 0,
+        "TotalEHP": 30352.931866741
+       }
+      }
+     ],
+     "unparsed": [
+      "Gain 1 Tailwind after expending a total of 10 Combo"
+     ]
+    },
+    {
+     "id": "quality weapon with implicit",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Grim Batter, Marauding Mace",
+       "slot": "Weapon 1",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3487,
+        "LightningRes": 61,
+        "ReqDex": 153,
+        "ReqInt": 24,
+        "ReqStr": 157,
+        "SpiritUnreserved": -30,
+        "Str": 242,
+        "TotalDPS": 0,
+        "TotalEHP": 30352.931866741
+       }
+      }
+     ],
+     "unparsed": [
+      "50% reduced Projectile Range"
+     ]
+    },
+    {
+     "id": "rune-socketed armour",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Exceptional Ornate Plate",
+       "slot": "Body Armour",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 220,
+        "FireRes": 75,
+        "Int": 35,
+        "Life": 3127,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 92,
+        "ReqStr": 163,
+        "SpiritUnreserved": 18,
+        "Str": 235,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 40201.241362468
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "plain rare boots",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Apocalypse Pace, Ornate Greaves",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 57,
+        "ColdRes": 50,
+        "Dex": 32,
+        "EnergyShield": 53,
+        "FireRes": 75,
+        "Int": 48,
+        "Life": 3426,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 45,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 245,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 60369.117168237
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "focus",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Behemoth Fend, Tawhoan Tower Shield",
+       "slot": "Weapon 2",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 254,
+        "FireRes": 75,
+        "Int": 59,
+        "Life": 3487,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 107,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 242,
+        "TotalDPS": 0,
+        "TotalEHP": 34927.884369404
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "crossbow",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Grim Batter, Marauding Mace",
+       "slot": "Weapon 1",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3487,
+        "LightningRes": 61,
+        "ReqDex": 71,
+        "ReqInt": 24,
+        "ReqStr": 157,
+        "SpiritUnreserved": -30,
+        "Str": 242,
+        "TotalDPS": 0,
+        "TotalEHP": 30352.931866741
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "tower shield",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Behemoth Fend, Tawhoan Tower Shield",
+       "slot": "Weapon 2",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3802,
+        "LightningRes": 61,
+        "ReqDex": 25,
+        "ReqInt": 24,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 270,
+        "TotalDPS": 64799.178136393,
+        "TotalEHP": 47425.83688651
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "helmet",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Brimstone Corona, Paragon Greathelm",
+       "slot": "Helmet",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 56,
+        "Dex": 32,
+        "EnergyShield": 217,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3598,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 91,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 282,
+        "TotalDPS": 230068.92088123,
+        "TotalEHP": 53216.104106792
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "one-hand mace",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Grim Batter, Marauding Mace",
+       "slot": "Weapon 1",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3646,
+        "LightningRes": 75,
+        "ReqDex": 25,
+        "ReqInt": 24,
+        "ReqStr": 157,
+        "SpiritUnreserved": -30,
+        "Str": 301,
+        "TotalDPS": 140784.40523571,
+        "TotalEHP": 86985.000043378
+       }
+      },
+      {
+       "replacing": "Behemoth Fend, Tawhoan Tower Shield",
+       "slot": "Weapon 2",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3541,
+        "LightningRes": 61,
+        "ReqDex": 25,
+        "ReqInt": 24,
+        "ReqStr": 163,
+        "SpiritUnreserved": -30,
+        "Str": 262,
+        "TotalDPS": 0,
+        "TotalEHP": 30822.980137691
+       }
+      }
+     ],
+     "unparsed": [
+      "18% chance to Sunder Fully Broken Armour on hit"
+     ]
+    },
+    {
+     "id": "two-hand mace",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Grim Batter, Marauding Mace",
+       "slot": "Weapon 1",
+       "stats": {
+        "ChaosRes": 75,
+        "ColdRes": 75,
+        "Dex": 32,
+        "EnergyShield": 0,
+        "FireRes": 75,
+        "Int": 27,
+        "Life": 3487,
+        "LightningRes": 61,
+        "ReqDex": 25,
+        "ReqInt": 24,
+        "ReqStr": 157,
+        "SpiritUnreserved": -30,
+        "Str": 242,
+        "TotalDPS": 0,
+        "TotalEHP": 30352.931866741
+       }
+      }
+     ],
+     "unparsed": []
+    }
+   ]
+  },
+  "pob-build-duelist-set2.xml": {
+   "base": {
+    "meta": {
+     "ascendancy": "Knight",
+     "className": "Duelist",
+     "level": 98,
+     "mainSkill": "Eviscerate"
+    },
+    "ok": true,
+    "stats": {
+     "ChaosRes": 35,
+     "ColdRes": 75,
+     "Dex": 139,
+     "EnergyShield": 1351,
+     "FireRes": 75,
+     "Int": 63,
+     "Life": 1733,
+     "LightningRes": 75,
+     "ReqDex": 135,
+     "ReqInt": 60,
+     "ReqStr": 190,
+     "SpiritUnreserved": 20,
+     "Str": 199,
+     "TotalDPS": 64016.715253463,
+     "TotalEHP": 74340.535837308
+    }
+   },
+   "items": [
+    {
+     "id": "runes + granted skill gem socket",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Duskblight, Bold Sabatons",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 39,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1551,
+        "FireRes": 75,
+        "Int": 88,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 60,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 64016.715253463,
+        "TotalEHP": 63845.643036007
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "fractured + forgemark in explicitMods",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Daresso's Defiance, Gladiator Armour",
+       "slot": "Body Armour",
+       "stats": {
+        "ChaosRes": 52,
+        "ColdRes": 75,
+        "Dex": 119,
+        "EnergyShield": 1351,
+        "FireRes": 75,
+        "Int": 63,
+        "Life": 1843,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 60,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 179,
+        "TotalDPS": 62545.941594983,
+        "TotalEHP": 70483.993867601
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "nameless rare",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Agony Knuckle, Runeforged Commander Gauntlets",
+       "slot": "Gloves",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1247,
+        "FireRes": 43,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 67,
+        "ReqDex": 135,
+        "ReqInt": 60,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 51531.32501399,
+        "TotalEHP": 54963.526222624
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "desecrated",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Duskblight, Bold Sabatons",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1995,
+        "FireRes": 75,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 89,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 64016.715253463,
+        "TotalEHP": 63880.268218316
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "corrupted",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Rapture Slicer, Lithe Blade",
+       "slot": "Weapon 1 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 230,
+        "ReqInt": 92,
+        "ReqStr": 131,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 0,
+        "TotalEHP": 17735.413250497
+       }
+      }
+     ],
+     "unparsed": [
+      "Gain 1 Tailwind after expending a total of 10 Combo"
+     ]
+    },
+    {
+     "id": "quality weapon with implicit",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Rapture Slicer, Lithe Blade",
+       "slot": "Weapon 1 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 440,
+        "ReqInt": 59,
+        "ReqStr": 131,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 0,
+        "TotalEHP": 17735.413250497
+       }
+      }
+     ],
+     "unparsed": [
+      "50% reduced Projectile Range"
+     ]
+    },
+    {
+     "id": "rune-socketed armour",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Daresso's Defiance, Gladiator Armour",
+       "slot": "Body Armour",
+       "stats": {
+        "ChaosRes": 37,
+        "ColdRes": 75,
+        "Dex": 119,
+        "EnergyShield": 1637,
+        "FireRes": 75,
+        "Int": 72,
+        "Life": 1790,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 88,
+        "ReqStr": 190,
+        "SpiritUnreserved": 68,
+        "Str": 179,
+        "TotalDPS": 62545.941594983,
+        "TotalEHP": 69561.555812702
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "plain rare boots",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Duskblight, Bold Sabatons",
+       "slot": "Boots",
+       "stats": {
+        "ChaosRes": 38,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1421,
+        "FireRes": 75,
+        "Int": 86,
+        "Life": 1823,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 60,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 64016.715253463,
+        "TotalEHP": 57809.311776962
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "focus",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Loath Guard, Blacksteel Crest Shield",
+       "slot": "Weapon 2 Swap",
+       "stats": {
+        "ChaosRes": 40,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 406,
+        "FireRes": 60,
+        "Int": 97,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 102,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 60827.09941401,
+        "TotalEHP": 20366.571584287
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "crossbow",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Rapture Slicer, Lithe Blade",
+       "slot": "Weapon 1 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 204,
+        "ReqInt": 59,
+        "ReqStr": 204,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 0,
+        "TotalEHP": 17735.413250497
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "tower shield",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Loath Guard, Blacksteel Crest Shield",
+       "slot": "Weapon 2 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 59,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1955,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 59,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 224,
+        "TotalDPS": 64184.437301911,
+        "TotalEHP": 38748.342725161
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "helmet",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Constricting Command, Runemastered Viper Cap",
+       "slot": "Helmet",
+       "stats": {
+        "ChaosRes": 33,
+        "ColdRes": 75,
+        "Dex": 125,
+        "EnergyShield": 1634,
+        "FireRes": 75,
+        "Int": 50,
+        "Life": 1784,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 87,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 185,
+        "TotalDPS": 28338.142455397,
+        "TotalEHP": 38584.609291387
+       }
+      }
+     ],
+     "unparsed": []
+    },
+    {
+     "id": "one-hand mace",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Rapture Slicer, Lithe Blade",
+       "slot": "Weapon 1 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1351,
+        "FireRes": 75,
+        "Int": 63,
+        "Life": 1751,
+        "LightningRes": 75,
+        "ReqDex": 82,
+        "ReqInt": 60,
+        "ReqStr": 172,
+        "SpiritUnreserved": 20,
+        "Str": 216,
+        "TotalDPS": 0,
+        "TotalEHP": 74760.004243079
+       }
+      },
+      {
+       "replacing": "Loath Guard, Blacksteel Crest Shield",
+       "slot": "Weapon 2 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1751,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 59,
+        "ReqStr": 190,
+        "SpiritUnreserved": 20,
+        "Str": 216,
+        "TotalDPS": 0,
+        "TotalEHP": 17892.286684654
+       }
+      }
+     ],
+     "unparsed": [
+      "18% chance to Sunder Fully Broken Armour on hit"
+     ]
+    },
+    {
+     "id": "two-hand mace",
+     "ok": true,
+     "slots": [
+      {
+       "replacing": "Rapture Slicer, Lithe Blade",
+       "slot": "Weapon 1 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 75,
+        "Dex": 139,
+        "EnergyShield": 1351,
+        "FireRes": 75,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 82,
+        "ReqInt": 60,
+        "ReqStr": 311,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 0,
+        "TotalEHP": 74340.535837308
+       }
+      },
+      {
+       "replacing": "Loath Guard, Blacksteel Crest Shield",
+       "slot": "Weapon 2 Swap",
+       "stats": {
+        "ChaosRes": 35,
+        "ColdRes": 35,
+        "Dex": 139,
+        "EnergyShield": 76,
+        "FireRes": 60,
+        "Int": 63,
+        "Life": 1733,
+        "LightningRes": 75,
+        "ReqDex": 135,
+        "ReqInt": 59,
+        "ReqStr": 311,
+        "SpiritUnreserved": 20,
+        "Str": 199,
+        "TotalDPS": 0,
+        "TotalEHP": 17735.413250497
+       }
+      }
+     ],
+     "unparsed": []
+    }
+   ]
+  }
+ },
+ "itemInfo": {
+  "runes + granted skill gem socket": {
+   "armour": 0,
+   "energyShield": 118,
+   "evasion": 361
+  },
+  "fractured + forgemark in explicitMods": {
+   "armour": 306,
+   "energyShield": 0,
+   "evasion": 268
+  },
+  "nameless rare": {
+   "armour": 0,
+   "energyShield": 0,
+   "evasion": 79
+  },
+  "desecrated": {
+   "armour": 0,
+   "energyShield": 381,
+   "evasion": 0
+  },
+  "corrupted": {
+   "attackRate": 1.35,
+   "critChance": 17.4,
+   "physMax": 78,
+   "physMin": 42
+  },
+  "quality weapon with implicit": {
+   "attackRate": 1.1,
+   "critChance": 5,
+   "physMax": 181,
+   "physMin": 108
+  },
+  "rune-socketed armour": {
+   "armour": 0,
+   "energyShield": 169,
+   "evasion": 0
+  },
+  "plain rare boots": {
+   "armour": 0,
+   "energyShield": 41,
+   "evasion": 0
+  },
+  "focus": {
+   "armour": 0,
+   "energyShield": 195,
+   "evasion": 0
+  },
+  "crossbow": {
+   "attackRate": 1.65,
+   "critChance": 5,
+   "physMax": 145,
+   "physMin": 42
+  },
+  "tower shield": {
+   "armour": 210,
+   "energyShield": 0,
+   "evasion": 0
+  },
+  "helmet": {
+   "armour": 0,
+   "energyShield": 167,
+   "evasion": 0
+  },
+  "one-hand mace": {
+   "attackRate": 1.35,
+   "critChance": 6.5,
+   "physMax": 51,
+   "physMin": 34
+  },
+  "two-hand mace": {
+   "attackRate": 1,
+   "critChance": 5,
+   "physMax": 156,
+   "physMin": 104
+  }
+ }
+}

@@ -2,7 +2,7 @@
 import { LuaFactory } from 'wasmoon';
 import fs from 'node:fs';
 import path from 'node:path';
-import { transpile } from './pobdialect.mjs';
+import { transpile } from '../../scripts/pob/pob-dialect.mjs';
 
 const ENGINE = process.env.ENGINE_DIR || 'C:/Users/user/AppData/Local/pob4agents2/engine/PoE2';
 const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/(\w:)/, '$1');

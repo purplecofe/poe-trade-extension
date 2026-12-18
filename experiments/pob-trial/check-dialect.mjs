@@ -1,6 +1,6 @@
 import { LuaFactory } from 'wasmoon';
 import fs from 'node:fs'; import path from 'node:path';
-import { transpile } from './pobdialect.mjs';
+import { transpile } from '../../scripts/pob/pob-dialect.mjs';
 const ENGINE=process.env.POB_SRC||'C:/Users/user/AppData/Local/pob4agents2/engine/PoE2';
 const files=[];(function w(r){for(const e of fs.readdirSync(path.join(ENGINE,r),{withFileTypes:true})){const p=r?r+'/'+e.name:e.name;if(e.isDirectory()){if(/^TreeData\/(?!1_0)/.test(p+'/'))continue;w(p)}else if(p.endsWith('.lua'))files.push(p)}})('');
 const lua=await (new LuaFactory()).createEngine();

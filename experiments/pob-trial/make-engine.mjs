@@ -1,5 +1,5 @@
 // node make-engine.mjs <dst> [--float]  : transpiled copy of PoB2 engine (TreeData 1_0 only)
-import fs from 'node:fs'; import path from 'node:path'; import { transpile } from './pobdialect.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { transpile } from '../../scripts/pob/pob-dialect.mjs';
 const SRC = process.env.POB_SRC || 'C:/Users/user/AppData/Local/pob4agents2/engine/PoE2';
 const [dst, flag] = process.argv.slice(2); const floatLiterals = flag === '--float';
 let n = 0, changed = 0;

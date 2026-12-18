@@ -1476,148 +1476,6 @@
    "expected": "Rarity: RARE\nDamnation Spur\nFeathered Sandals\nItem Level: 53\nImplicits: 0\n20% increased Movement Speed\n+82 to maximum Life\n+18 to maximum Mana\n+21 to Intelligence\n9.6 Life Regeneration per second\n+31 to Stun Threshold"
   },
   {
-   "why": "shield",
-   "item": {
-    "name": "Wrath Emblem",
-    "typeLine": "Sacred Focus",
-    "baseType": "Sacred Focus",
-    "rarity": "Rare",
-    "ilvl": 77,
-    "properties": [
-     {
-      "name": "[Focus]",
-      "values": [],
-      "displayMode": 0,
-      "type": 109
-     },
-     {
-      "name": "[EnergyShield|Energy Shield]",
-      "values": [
-       [
-        "275",
-        1
-       ]
-      ],
-      "displayMode": 0,
-      "type": 18
-     }
-    ],
-    "explicitMods": [
-     {
-      "description": "+75 to maximum [EnergyShield|Energy Shield]",
-      "domain": "explicit",
-      "hash": "stat.explicit.stat_4052037485",
-      "mods": [
-       {
-        "name": "Scintillating",
-        "tier": "P2",
-        "level": 65,
-        "magnitudes": [
-         {
-          "min": "74",
-          "max": "80"
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "description": "+63 to maximum Mana",
-      "domain": "explicit",
-      "hash": "stat.explicit.stat_1050105434",
-      "mods": [
-       {
-        "name": "Cerulean",
-        "tier": "P7",
-        "level": 33,
-        "magnitudes": [
-         {
-          "min": "55",
-          "max": "64"
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "description": "30% reduced [Attributes|Attribute] Requirements",
-      "domain": "explicit",
-      "hash": "stat.explicit.stat_3639275092",
-      "mods": [
-       {
-        "name": "of the Skilled",
-        "tier": "S2",
-        "level": 52,
-        "magnitudes": [
-         {
-          "min": "-30",
-          "max": "-30"
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "description": "+8% to [Resistances|Fire Resistance]",
-      "domain": "explicit",
-      "hash": "stat.explicit.stat_3372524247",
-      "mods": [
-       {
-        "name": "of the Whelpling",
-        "tier": "S8",
-        "magnitudes": [
-         {
-          "min": "6",
-          "max": "10"
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "description": "+38% to [Resistances|Cold Resistance]",
-      "domain": "explicit",
-      "hash": "stat.explicit.stat_4220027924",
-      "mods": [
-       {
-        "name": "of the Ice",
-        "tier": "S2",
-        "level": 71,
-        "magnitudes": [
-         {
-          "min": "36",
-          "max": "40"
-         }
-        ]
-       }
-      ]
-     },
-     {
-      "description": "76% increased [EnergyShield|Energy Shield]",
-      "flags": {
-       "crafted": true
-      },
-      "domain": "crafted",
-      "hash": "stat.crafted.stat_4015621042",
-      "mods": [
-       {
-        "name": "Dauntless",
-        "tier": "P3",
-        "level": 54,
-        "magnitudes": [
-         {
-          "min": "68",
-          "max": "79"
-         }
-        ]
-       }
-      ]
-     }
-    ]
-   },
-   "expected": "Rarity: RARE\nWrath Emblem\nSacred Focus\nItem Level: 77\nImplicits: 0\n+75 to maximum Energy Shield\n+63 to maximum Mana\n30% reduced Attribute Requirements\n+8% to Fire Resistance\n+38% to Cold Resistance\n76% increased Energy Shield"
-  },
-  {
    "why": "focus",
    "item": {
     "name": "Dire Weaver",
@@ -1939,6 +1797,719 @@
     ]
    },
    "expected": "Rarity: RARE\nGlyph Core\nIntricate Crossbow\nItem Level: 73\nImplicits: 1\n14% reduced Movement Speed Penalty from using Skills while moving\n44% increased Physical Damage\n+89 to Accuracy Rating\n15% reduced Attribute Requirements\nLeeches 9.25% of Physical Damage as Life\nGain 22 Mana per enemy killed"
+  },
+  {
+   "why": "tower shield",
+   "item": {
+    "name": "Sorrow Emblem",
+    "typeLine": "Phalanx Tower Shield",
+    "baseType": "Phalanx Tower Shield",
+    "rarity": "Rare",
+    "ilvl": 69,
+    "properties": [
+     {
+      "name": "[TowerShield|Tower Shield]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Block] chance",
+      "values": [
+       [
+        "26%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 15
+     },
+     {
+      "name": "[Armour]",
+      "values": [
+       [
+        "210",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 16
+     }
+    ],
+    "sockets": [],
+    "socketedItems": [
+     {
+      "typeLine": "Raise Shield",
+      "support": false
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "23% increased [Armour|Armour]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1062208444",
+      "mods": [
+       {
+        "name": "Armadillo's",
+        "tier": "P4",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "26"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+177 to maximum Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3299347043",
+      "mods": [
+       {
+        "name": "Fecund",
+        "tier": "P2",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "160",
+          "max": "179"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "30% reduced [Attributes|Attribute] Requirements",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3639275092",
+      "mods": [
+       {
+        "name": "of the Skilled",
+        "tier": "S2",
+        "level": 52,
+        "magnitudes": [
+         {
+          "min": "-30",
+          "max": "-30"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+23 to [Strength|Strength]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4080418644",
+      "mods": [
+       {
+        "name": "of the Gorilla",
+        "tier": "S4",
+        "level": 44,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "24"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+24% to [Resistances|Cold Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4220027924",
+      "mods": [
+       {
+        "name": "of the Yeti",
+        "tier": "S5",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "25"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+27 to [StunThreshold|Stun Threshold]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_915769802",
+      "mods": [
+       {
+        "name": "Armadillo's",
+        "tier": "P4",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "25",
+          "max": "40"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "32 to 40 [Physical|Physical] [Thorns|Thorns] damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_2881298780",
+      "mods": [
+       {
+        "name": "Pointed",
+        "tier": "P4",
+        "level": 38,
+        "magnitudes": [
+         {
+          "min": "24",
+          "max": "35"
+         },
+         {
+          "min": "36",
+          "max": "53"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nSorrow Emblem\nPhalanx Tower Shield\nItem Level: 69\nImplicits: 0\n23% increased Armour\n+177 to maximum Life\n30% reduced Attribute Requirements\n+23 to Strength\n+24% to Cold Resistance\n+27 to Stun Threshold\n32 to 40 Physical Thorns damage"
+  },
+  {
+   "why": "helmet",
+   "item": {
+    "name": "Havoc Keep",
+    "typeLine": "Skycrown Tiara",
+    "baseType": "Skycrown Tiara",
+    "rarity": "Rare",
+    "ilvl": 79,
+    "properties": [
+     {
+      "name": "Helmet",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[EnergyShield|Energy Shield]",
+      "values": [
+       [
+        "167",
+        1
+       ]
+      ],
+      "displayMode": 0,
+      "type": 18
+     }
+    ],
+    "sockets": [
+     {
+      "group": 0,
+      "type": "rune"
+     },
+     {
+      "group": 1,
+      "type": "rune"
+     }
+    ],
+    "socketedItems": [],
+    "explicitMods": [
+     {
+      "description": "13% increased [EnergyShield|Energy Shield]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4015621042",
+      "mods": [
+       {
+        "name": "Imbued",
+        "tier": "P6",
+        "level": 8,
+        "magnitudes": [
+         {
+          "min": "6",
+          "max": "13"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+21 to [Accuracy|Accuracy] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_803737631",
+      "mods": [
+       {
+        "name": "of Light",
+        "tier": "S2",
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "40"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+178 to maximum Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3299347043",
+      "mods": [
+       {
+        "name": "Fecund",
+        "tier": "P1",
+        "level": 65,
+        "magnitudes": [
+         {
+          "min": "160",
+          "max": "179"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+8 to maximum Mana",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1050105434",
+      "mods": [
+       {
+        "name": "Imbued",
+        "tier": "P6",
+        "level": 8,
+        "magnitudes": [
+         {
+          "min": "6",
+          "max": "8"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "13% increased [ItemRarity|Rarity of Items] found",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3917489142",
+      "mods": [
+       {
+        "name": "of Raiding",
+        "tier": "S2",
+        "level": 24,
+        "magnitudes": [
+         {
+          "min": "11",
+          "max": "14"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+31% to [Resistances|Lightning Resistance]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1671376347",
+      "mods": [
+       {
+        "name": "of the Maelstrom",
+        "tier": "S3",
+        "level": 60,
+        "magnitudes": [
+         {
+          "min": "31",
+          "max": "35"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "10% increased [LightRadius|Light Radius]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1263695895",
+      "mods": [
+       {
+        "name": "of Light",
+        "tier": "S2",
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "10",
+          "max": "10"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "73% increased [EnergyShield|Energy Shield]",
+      "flags": {
+       "crafted": true
+      },
+      "domain": "crafted",
+      "hash": "stat.crafted.stat_4015621042",
+      "mods": [
+       {
+        "name": "Dauntless",
+        "tier": "P3",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "68",
+          "max": "79"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nHavoc Keep\nSkycrown Tiara\nItem Level: 79\nSockets: S S\nImplicits: 0\n13% increased Energy Shield\n+21 to Accuracy Rating\n+178 to maximum Life\n+8 to maximum Mana\n13% increased Rarity of Items found\n+31% to Lightning Resistance\n10% increased Light Radius\n73% increased Energy Shield"
+  },
+  {
+   "why": "one-hand mace",
+   "item": {
+    "name": "Carrion Roar",
+    "typeLine": "Morning Star",
+    "baseType": "Morning Star",
+    "rarity": "Rare",
+    "ilvl": 68,
+    "properties": [
+     {
+      "name": "[Mace|One Hand Mace]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "34-51",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "Fire Damage",
+      "values": [
+       [
+        "22-37",
+        4
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "6.50%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.35",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "implicitMods": [
+     {
+      "description": "18% chance to [SunderedArmour|Sunder] [ArmourBreak|Fully Broken Armour] on hit",
+      "domain": "implicit",
+      "hash": "stat.implicit.stat_2995685461",
+      "mods": [
+       {
+        "magnitudes": [
+         {
+          "min": "15",
+          "max": "20"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Adds 22 to 37 [Fire|Fire] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_709508406",
+      "mods": [
+       {
+        "name": "Flaming",
+        "tier": "P6",
+        "level": 46,
+        "magnitudes": [
+         {
+          "min": "20",
+          "max": "24"
+         },
+         {
+          "min": "32",
+          "max": "37"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "56% increased [ElementalDamage|Elemental] Damage with [Attack|Attacks]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_387439868",
+      "mods": [
+       {
+        "name": "Empowering",
+        "tier": "P4",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "53",
+          "max": "62"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "25% reduced [Attributes|Attribute] Requirements",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3639275092",
+      "mods": [
+       {
+        "name": "of the Talented",
+        "tier": "S3",
+        "level": 40,
+        "magnitudes": [
+         {
+          "min": "-25",
+          "max": "-25"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+16 to [Strength|Strength]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_4080418644",
+      "mods": [
+       {
+        "name": "of the Bear",
+        "tier": "S6",
+        "level": 22,
+        "magnitudes": [
+         {
+          "min": "13",
+          "max": "16"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Gain 13 Life per enemy killed",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3695891184",
+      "mods": [
+       {
+        "name": "of Triumph",
+        "tier": "S6",
+        "level": 22,
+        "magnitudes": [
+         {
+          "min": "10",
+          "max": "18"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nCarrion Roar\nMorning Star\nItem Level: 68\nImplicits: 1\n18% chance to Sunder Fully Broken Armour on hit\nAdds 22 to 37 Fire Damage\n56% increased Elemental Damage with Attacks\n25% reduced Attribute Requirements\n+16 to Strength\nGain 13 Life per enemy killed"
+  },
+  {
+   "why": "two-hand mace",
+   "item": {
+    "name": "Victory Thresher",
+    "typeLine": "Giant Maul",
+    "baseType": "Giant Maul",
+    "rarity": "Rare",
+    "ilvl": 69,
+    "properties": [
+     {
+      "name": "[Mace|Two Hand Mace]",
+      "values": [],
+      "displayMode": 0,
+      "type": 109
+     },
+     {
+      "name": "[Physical] Damage",
+      "values": [
+       [
+        "104-156",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 9
+     },
+     {
+      "name": "[ElementalDamage|Elemental] Damage",
+      "values": [
+       [
+        "5-10",
+        4
+       ],
+       [
+        "4-59",
+        6
+       ]
+      ],
+      "displayMode": 0,
+      "type": 10
+     },
+     {
+      "name": "[Critical|Critical Hit] Chance",
+      "values": [
+       [
+        "5.00%",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 12
+     },
+     {
+      "name": "Attacks per Second",
+      "values": [
+       [
+        "1.00",
+        0
+       ]
+      ],
+      "displayMode": 0,
+      "type": 13
+     }
+    ],
+    "explicitMods": [
+     {
+      "description": "Adds 5 to 10 [Fire|Fire] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_709508406",
+      "mods": [
+       {
+        "name": "Smouldering",
+        "tier": "P9",
+        "level": 8,
+        "magnitudes": [
+         {
+          "min": "5",
+          "max": "9"
+         },
+         {
+          "min": "9",
+          "max": "15"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "Adds 4 to 59 [Lightning|Lightning] Damage",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_3336890334",
+      "mods": [
+       {
+        "name": "Crackling",
+        "tier": "P7",
+        "level": 33,
+        "magnitudes": [
+         {
+          "min": "1",
+          "max": "4"
+         },
+         {
+          "min": "48",
+          "max": "70"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "+24 to [Accuracy|Accuracy] Rating",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_691932474",
+      "mods": [
+       {
+        "name": "of Light",
+        "tier": "S2",
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "21",
+          "max": "40"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "[LifeLeech|Leeches] 8.21% of [Physical|Physical] Damage as Life",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_55876295",
+      "mods": [
+       {
+        "name": "of the Lamprey",
+        "tier": "S2",
+        "level": 54,
+        "magnitudes": [
+         {
+          "min": "8",
+          "max": "8.9"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "description": "10% increased [LightRadius|Light Radius]",
+      "domain": "explicit",
+      "hash": "stat.explicit.stat_1263695895",
+      "mods": [
+       {
+        "name": "of Light",
+        "tier": "S2",
+        "level": 15,
+        "magnitudes": [
+         {
+          "min": "10",
+          "max": "10"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expected": "Rarity: RARE\nVictory Thresher\nGiant Maul\nItem Level: 69\nImplicits: 0\nAdds 5 to 10 Fire Damage\nAdds 4 to 59 Lightning Damage\n+24 to Accuracy Rating\nLeeches 8.21% of Physical Damage as Life\n10% increased Light Radius"
   }
  ]
 }

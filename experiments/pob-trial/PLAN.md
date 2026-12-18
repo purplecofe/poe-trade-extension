@@ -41,7 +41,7 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
 | 物品轉換器 | `src/core/pob-item.js` | 市集 JSON → PoB 物品文字。實驗中的 `convert.mjs`，加上三項修正。純函式。 |
 | 匯出碼解碼 | `src/core/pob-code.js` | base64url → zlib → XML，用 `DecompressionStream`。驗證根節點是 `PathOfBuilding2`。 |
 | 差值計算 | `src/core/pob-delta.js` | 基準 `PobStats` 加上比較結果 → `PobDelta`。純函式。 |
-| 引擎打包 | `scripts/pob/` | 下載指定版本的 PoB2、驗 SHA-256、轉譯方言（`pobdialect.mjs`）、修補 Lua wasm，輸出 `dist/pob/`。 |
+| 引擎打包 | `scripts/pob/` | 下載指定版本的 PoB2、驗 SHA-256、轉譯方言（`scripts/pob/pob-dialect.mjs`）、修補 Lua wasm，輸出 `dist/pob/`。 |
 | 引擎執行 | `src/offscreen/pob-engine.{html,js}` 與 `pob-driver.lua` | 載入 wasmoon 與 PoB，常駐 Lua 狀態；處理 `LOAD_BUILD` 與 `COMPARE`。 |
 | 訊息轉送 | `src/background/service-worker.js` | 新增 `POB_SET_BUILD`、`POB_GET_STATE`、`POB_COMPARE`；確保 offscreen 文件存在。 |
 | 物品小標籤 | `src/content/dom-patcher.js`（新函式 `patchPobBadge`） | 在物品列加上 ΔDPS／ΔEHP 小標籤。 |
@@ -63,7 +63,7 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
 
 **引擎檔案不進 git。**
 - 打包時下載並快取到 `.cache/pob/`，在 `.gitignore` 加上這個路徑。
-- 產物：`dist/pob/engine.bin` 約 34MB（壓縮後約 5MB）、`engine.idx.json`、`glue.wasm`。
+- 產物在 `.cache/pob/engine/`：`engine.bin` 約 39MB、`engine.idx.json`、`glue.wasm`。第 3 步再讓 `scripts/build.mjs` 複製到 `dist/pob/`。
 
 **授權：** PoB 與 wasmoon 都是 MIT 授權。要附上授權聲明：加 `THIRD_PARTY_NOTICES`，並在 popup 加一行說明。
 
@@ -94,6 +94,15 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
 5. **真實擴充功能的端對端測試**
    - 檢查：在 Chrome for Testing 載入 dist，打開市集頁、貼上匯出碼，確認小標籤數字與 Node 黃金測試相同，並記錄冷啟動時間與記憶體。
    - 這一步需要下載 Chrome for Testing（約 150MB），因為正式版 Chrome 不允許 `--load-extension`。到時會先問你。
+
+## 步驟 2 的實作紀錄
+
+- `npm run build:pob` 產出引擎；`tests/pob-engine.test.mjs` 在引擎還沒產出時會跳過，並說明原因。
+- 黃金值由 `experiments/pob-trial/gen-golden.mjs` 在 PoB 原生 LuaJIT 上執行同一份 `pob-driver.lua` 產生。
+- 兩個構築、14 件物品，wasm 與原生完全一致；14 件物品的本地屬性都和市集顯示值相同。
+- 發現：PoB 收到它會拒絕的 XML 後，構築狀態只初始化到一半，之後每次載入都會失敗。
+  - driver 先用 PoB 自己的 XML 檢查擋下這類輸入。
+  - 如果仍然失敗，會回傳 `restart: true`。第 3 步的 offscreen 收到這個旗標時，要重建 Lua 狀態並重新載入上一個構築。
 
 ## 已知風險
 
