@@ -176,25 +176,34 @@ async function main() {
     await closeDrawer(page);
 
     // 3. Layout: the button sits right of the site's .searchBy, bottoms aligned, at several widths.
-    // pob_0's row hides .copy (searchBy at 8px); pob_1's shows it (searchBy at 46px).
+    // Mock rows cycle: [0] .copy hidden, [1] .copy shown, [2] .searchBy hidden (button takes its 8px slot).
     await page.mouse.move(0, 0);
     const unhovered = await page.$eval(`div.row[data-id="${ids[2]}"] ${BUTTON}`, (b) => getComputedStyle(b).display);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const rects = [];
-      for (const id of ids.slice(0, 2)) {
+      for (const id of ids.slice(0, 3)) {
         await page.hover(`div.row[data-id="${id}"]`);
         rects.push(
           await page.$eval(`div.row[data-id="${id}"]`, (row) => {
-            const r = (sel) => row.querySelector(sel).getBoundingClientRect();
-            const [sb, btn] = [r('.searchBy'), r('.poe2zh-pob-compare')];
+            const sbEl = row.querySelector('.searchBy');
+            const btnEl = row.querySelector('.poe2zh-pob-compare');
+            const btn = btnEl.getBoundingClientRect();
+            if (getComputedStyle(sbEl).display === 'none') {
+              // offset* are relative to the row's padding box, where the site's own bottom:8px/left:8px apply.
+              const dBottom = row.clientHeight - btnEl.offsetTop - btnEl.offsetHeight - 8;
+              return { id: row.getAttribute('data-id'), sbHidden: true, left: btnEl.offsetLeft, dBottom, h: btn.height, w: btn.width };
+            }
+            const sb = sbEl.getBoundingClientRect();
             return { id: row.getAttribute('data-id'), gap: btn.left - sb.right, dBottom: btn.bottom - sb.bottom, h: btn.height, w: btn.width };
           })
         );
       }
       check(
-        `layout ${width}px: button right of .searchBy, same bottom, no overlap`,
-        rects.every((r) => Math.abs(r.gap - 8) < 0.5 && Math.abs(r.dBottom) < 0.5 && r.h === 30 && r.w > 0),
+        `layout ${width}px: button right of .searchBy (or in its slot when hidden), same bottom, no overlap`,
+        rects.every(
+          (r) => (r.sbHidden ? Math.abs(r.left - 8) < 0.5 : Math.abs(r.gap - 8) < 0.5) && Math.abs(r.dBottom) < 0.5 && r.h === 30 && r.w > 0
+        ) && rects.some((r) => r.sbHidden),
         JSON.stringify(rects)
       );
     }

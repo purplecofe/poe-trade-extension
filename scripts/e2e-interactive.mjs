@@ -152,12 +152,17 @@ export function buildMockTradeHtml() {
           row.className = 'row';
           row.setAttribute('data-id', entry.id);
 
-          // Like the trade site, .copy is hidden on some rows; .searchBy then moves left.
+          // Like the trade site: .copy is usually class-hidden and v-show'd off (inline display:none);
+          // .searchBy is v-show'd off for items with nothing to filter by. Row 1 of each 3 shows .copy,
+          // row 2 hides .searchBy.
+          const k = resultset.children.length % 3;
           const left = document.createElement('div');
           left.className = 'left';
-          left.innerHTML = '<button class="refresh" title="Refresh Item"></button><button class="copy' +
-            (resultset.children.length % 2 ? '' : ' hidden') + '" title="Copy Item"></button>' +
-            '<button class="searchBy" title="Filter by Item Stats"></button><div class="newItemContainer"></div>';
+          left.innerHTML = '<button class="refresh" title="Refresh Item"></button>' +
+            (k === 1 ? '<button class="copy" title="Copy Item"></button>'
+              : '<button class="copy hidden" title="Copy Item" style="display: none;"></button>') +
+            '<button class="searchBy" title="Filter by Item Stats"' + (k === 2 ? ' style="display: none;"' : '') +
+            '></button><div class="newItemContainer"></div>';
 
           const mid = document.createElement('div');
           mid.className = 'middle';

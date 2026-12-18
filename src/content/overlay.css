@@ -249,7 +249,10 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   white-space: nowrap;
   cursor: pointer;
 }
-#trade .results .row .copy:not(.hidden) + .searchBy + .poe2zh-pob-compare { left: 84px; }
+/* 市集用 v-show（行內 display:none）隱藏 .copy／.searchBy；按鈕跟著補位 */
+#trade .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-pob-compare { left: 84px; }
+#trade .results .row .searchBy[style*="none"] + .poe2zh-pob-compare { left: 8px; }
+#trade .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-pob-compare { left: 46px; }
 /* 未比較時跟市集按鈕一樣只在 hover 時出現；計算中與有結果時常駐 */
 #trade .results .row:hover .poe2zh-pob-compare,
 #trade .results .row .poe2zh-pob-compare:not([data-state="idle"], [data-state="no-build"]) { display: inline-flex; }
