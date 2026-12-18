@@ -11,7 +11,7 @@ const SCREENSHOT_DIR =
   process.env.E2E_SCREENSHOT_DIR ||
   '/Users/kai.huang/.gemini/antigravity/brain/d4d97575-b021-4d85-895a-496cc0d8400f/scratch/e2e-screenshots';
 
-function buildMockTradeHtml() {
+export function buildMockTradeHtml() {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -327,7 +327,7 @@ function buildMockTradeHtml() {
 </html>`;
 }
 
-async function launchExtensionContext(userDataDir) {
+export async function launchExtensionContext(userDataDir) {
   return chromium.launchPersistentContext(userDataDir, {
     headless: false,
     viewport: { width: 1440, height: 900 },
@@ -1422,7 +1422,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
