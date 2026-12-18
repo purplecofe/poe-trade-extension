@@ -3,6 +3,7 @@ import { decodePobCode, pobBuildId } from '../core/pob-code.js';
 
 const OFFSCREEN_URL = 'offscreen/pob-offscreen.html';
 const TRADE_TABS = 'https://www.pathofexile.com/trade2/*';
+export const POB_STATS_VERSION = 2;
 
 let creating = null;
 
@@ -44,6 +45,11 @@ async function loadStoredBuild() {
   if (!build) return { ok: true, build: null };
   const result = await engine('load', { id: build.id, xml: stored[STORAGE_KEYS.POB_XML] });
   if (!result.ok) return { ok: false, error: result.error };
+  if (build.statsVersion !== POB_STATS_VERSION || (result.stats && !('CombinedDPS' in (build.stats || {})))) {
+    const upgraded = { ...build, meta: result.meta, stats: result.stats, statsVersion: POB_STATS_VERSION };
+    await chrome.storage.local.set({ [STORAGE_KEYS.POB_BUILD]: upgraded });
+    return { ok: true, build: upgraded };
+  }
   return { ok: true, build };
 }
 
@@ -60,7 +66,7 @@ export async function setPobBuild(code) {
     // The engine restores the previous build itself; keep storage pointing at it.
     return { ok: false, error: result.error, code: 'POB_REJECTED' };
   }
-  const build = { id, meta: result.meta, stats: result.stats };
+  const build = { id, meta: result.meta, stats: result.stats, statsVersion: POB_STATS_VERSION };
   await chrome.storage.local.set({ [STORAGE_KEYS.POB_XML]: xml, [STORAGE_KEYS.POB_BUILD]: build });
   return { ok: true, build };
 }

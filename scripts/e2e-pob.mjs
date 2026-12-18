@@ -129,6 +129,10 @@ async function main() {
       return Math.round(await ms.jsonValue());
     };
     const closeDrawer = (page) => page.keyboard.press('Escape'); // below 1600px its backdrop covers the results
+    const closePobModal = async (page) => {
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#poe2zh-pob-modal-host')?.shadowRoot?.querySelector('dialog')?.open);
+    };
     // Screenshot of the given rows, or of the whole viewport without rows.
     const shot = async (page, name, rowIds = [], settleMs = 300) => {
       if (!SCREENSHOT_DIR) return;
@@ -212,17 +216,51 @@ async function main() {
     check('idle buttons show only on row hover', unhovered === 'none', unhovered);
     await shot(page, 'pob-1-idle-hover', [ids[0]]);
 
-    // 4. Click 比較 on every row: one single-item compare per click, numbers equal native PoB.
+    // 4. Click 比較 on every row: opens independent <dialog> modal (not side drawer), numbers equal native PoB.
     const warmClicks = [];
     for (const id of ids) {
       warmClicks.push(await clickCompare(page, id));
       if (id === `pob_${cases.findIndex((c) => c.why === 'one-hand mace')}`) {
-        await page.waitForSelector('.pob-slot', { timeout: 5000 });
-        const slots = await page.$$eval('.pob-slot', (els) => els.map((e) => e.textContent));
-        check('click opens the full compare with both hand slots', slots.length === 2 && slots[0].startsWith('主手') && slots[1].startsWith('副手'), slots.join(' | '));
+        const modalInfo = await page.evaluate(() => {
+          const modal = document.querySelector('#poe2zh-pob-modal-host')?.shadowRoot?.querySelector('dialog');
+          const drawer = document.querySelector('#poe2zh-drawer-host')?.shadowRoot?.querySelector('.drawer');
+          const tabs = [...(modal?.querySelectorAll('.slot-tab') || [])].map((t) => t.textContent);
+          const coreRows = [...(modal?.querySelectorAll('tbody tr') || [])].map((tr) => tr.textContent);
+          return {
+            modalOpen: Boolean(modal?.open),
+            drawerOpen: Boolean(drawer?.classList?.contains('open')),
+            tabs,
+            coreRowCount: coreRows.length,
+            detailExpanded: modal?.querySelector('[data-k="pob-detail-toggle"]')?.getAttribute('aria-expanded')
+          };
+        });
+        check(
+          'click opens independent modal with slot tabs and collapsed details while drawer stays closed',
+          modalInfo.modalOpen && !modalInfo.drawerOpen && modalInfo.tabs.length === 2 && modalInfo.tabs[0].startsWith('主手') && modalInfo.tabs[1].startsWith('副手') && modalInfo.coreRowCount > 0 && modalInfo.detailExpanded === 'false',
+          JSON.stringify(modalInfo)
+        );
+        // Switch slot tab and expand detailed stats table
+        await page.evaluate(() => {
+          const sr = document.querySelector('#poe2zh-pob-modal-host').shadowRoot;
+          sr.querySelectorAll('.slot-tab')[1].click();
+          sr.querySelector('[data-k="pob-detail-toggle"]').click();
+        });
+        const switched = await page.evaluate(() => {
+          const sr = document.querySelector('#poe2zh-pob-modal-host').shadowRoot;
+          return {
+            secondTabSelected: sr.querySelectorAll('.slot-tab')[1].getAttribute('aria-selected'),
+            detailExpanded: sr.querySelector('[data-k="pob-detail-toggle"]').getAttribute('aria-expanded'),
+            tableCount: sr.querySelectorAll('table').length
+          };
+        });
+        check(
+          'slot tab switch and detailed table expand work inside modal',
+          switched.secondTabSelected === 'true' && switched.detailExpanded === 'true' && switched.tableCount === 2,
+          JSON.stringify(switched)
+        );
         await shot(page, 'pob-4-compare');
       }
-      await closeDrawer(page);
+      await closePobModal(page);
     }
     timings.warmClickMs = { median: median(warmClicks), min: Math.min(...warmClicks), max: Math.max(...warmClicks) };
     const sent = await compares();
@@ -279,9 +317,9 @@ async function main() {
     check('saved build: page load preloads the engine', await hasEngine());
     check('page load computes nothing', (await compares())?.length === before);
     timings.firstClickAfterBrowseMs = await clickCompare(page, ids[0]);
-    await closeDrawer(page);
+    await closePobModal(page);
     timings.laterClickMs = await clickCompare(page, ids[1]);
-    await closeDrawer(page);
+    await closePobModal(page);
     await page.close();
     await waitForEngine(false);
 
@@ -302,7 +340,7 @@ async function main() {
       { timeout: 90000, polling: 10 }
     );
     timings.firstClickImmediateMs = Math.round(await ms.jsonValue());
-    await closeDrawer(page);
+    await closePobModal(page);
 
     // 10. Another build resets every result and computes nothing.
     before = (await compares())?.length;

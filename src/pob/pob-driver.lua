@@ -10,6 +10,27 @@ local STAT_KEYS = {
 	FireRes = "FireResist", ColdRes = "ColdResist", LightningRes = "LightningResist", ChaosRes = "ChaosResist",
 	Str = "Str", Dex = "Dex", Int = "Int", ReqStr = "ReqStr", ReqDex = "ReqDex", ReqInt = "ReqInt",
 	SpiritUnreserved = "SpiritUnreserved",
+	-- Offence
+	CombinedDPS = "CombinedDPS", TotalDotDPS = "TotalDotDPS", FullDPS = "FullDPS",
+	AverageDamage = "AverageDamage", Speed = "Speed", CritChance = "CritChance",
+	CritMultiplier = "CritMultiplier", HitChance = "HitChance",
+	-- Survivability
+	PhysMaxHit = "PhysicalMaximumHitTaken", FireMaxHit = "FireMaximumHitTaken",
+	ColdMaxHit = "ColdMaximumHitTaken", LightningMaxHit = "LightningMaximumHitTaken",
+	ChaosMaxHit = "ChaosMaximumHitTaken",
+	-- Pools & Recovery
+	LifeRegen = "LifeRegenRecovery", LifeLeech = "LifeLeechGainRate",
+	ESRegen = "EnergyShieldRegenRecovery", Mana = "Mana", ManaRegen = "ManaRegenRecovery",
+	Spirit = "Spirit", Ward = "Ward",
+	-- Defences
+	Armour = "Armour", PhysDR = "PhysicalDamageReduction", Evasion = "Evasion",
+	EvadeChance = "EvadeChance", MeleeEvadeChance = "MeleeEvadeChance",
+	BlockChance = "EffectiveBlockChance",
+	-- Overcap Resists
+	FireResOverCap = "FireResistOverCap", ColdResOverCap = "ColdResistOverCap",
+	LightningResOverCap = "LightningResistOverCap", ChaosResOverCap = "ChaosResistOverCap",
+	-- Mobility
+	MoveSpeedMod = "EffectiveMovementSpeedMod",
 }
 
 local calcFunc, weaponSet
@@ -96,6 +117,22 @@ local function compareSlotNames(item)
 	return names
 end
 
+local function itemTraits(item)
+	if not item then return json.null end
+	if not item.armourData and item.BuildModList then item:BuildModList() end
+	local armour = item.armourData
+	local weapon = item.weaponData and item.weaponData[1]
+	return {
+		type = item.type or (item.base and item.base.type) or json.null,
+		isWeapon = (item.base and item.base.weapon ~= nil) or (weapon ~= nil) or false,
+		armour = armour and armour.Armour or 0,
+		evasion = armour and armour.Evasion or 0,
+		energyShield = armour and armour.EnergyShield or 0,
+		ward = armour and armour.Ward or 0,
+		blockChance = armour and armour.BlockChance or 0,
+	}
+end
+
 local function compareOne(entry)
 	local item = new("Item"):Item(entry.text)
 	if not item.base then
@@ -105,9 +142,16 @@ local function compareOne(entry)
 	for _, slotName in ipairs(compareSlotNames(item)) do
 		local current = build.itemsTab.items[build.itemsTab.slots[slotName].selItemId]
 		local output = calcFunc({ repSlotName = slotName, repItem = item })
-		slots[#slots + 1] = { slot = slotName, replacing = current and current.name or json.null, stats = pickStats(output) }
+		local skillDisabled = (output.TotalDPS == nil and output.TotalDotDPS == nil and output.Speed == nil)
+		slots[#slots + 1] = {
+			slot = slotName,
+			replacing = current and current.name or json.null,
+			replacingTraits = itemTraits(current),
+			skillDisabled = skillDisabled,
+			stats = pickStats(output),
+		}
 	end
-	return { id = entry.id, ok = true, slots = slots, unparsed = unparsedLines(item) }
+	return { id = entry.id, ok = true, traits = itemTraits(item), slots = slots, unparsed = unparsedLines(item) }
 end
 
 function pob_compare(entriesJson)

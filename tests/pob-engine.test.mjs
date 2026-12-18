@@ -32,8 +32,8 @@ test.after(async () => {
 });
 
 function assertStatsEqual(actual, expected, where) {
-  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), where);
   for (const [key, want] of Object.entries(expected)) {
+    assert.ok(Object.hasOwn(actual, key), `${where}: missing key ${key}`);
     const got = actual[key];
     const tol = Math.max(1e-9 * Math.abs(want), 1e-9);
     assert.ok(Math.abs(got - want) <= tol, `${where} ${key}: got ${got}, want ${want}`);
@@ -109,3 +109,23 @@ for (const { why, item } of cases) {
     assert.ok(checked > 0, `${why}: no comparable trade property`);
   });
 }
+
+test('PoB engine returns expanded stats, item traits, replacingTraits, and skillDisabled flag', { skip }, async () => {
+  const pob = await runtime();
+  const base = await pob.loadBuild(fs.readFileSync(fixture('pob-build-warrior.xml'), 'utf8'));
+  assert.equal(base.ok, true);
+  for (const k of ['CombinedDPS', 'PhysMaxHit', 'FireMaxHit', 'Armour', 'Evasion', 'BlockChance', 'FireResOverCap', 'MoveSpeedMod']) {
+    assert.equal(typeof base.stats[k], 'number', `missing base stat ${k}`);
+  }
+  const results = await pob.compare(entries);
+  const mace = results.find((r) => r.id === 'one-hand mace');
+  assert.equal(mace.traits.isWeapon, true);
+  const mh = mace.slots.find((s) => s.slot === 'Weapon 1');
+  const oh = mace.slots.find((s) => s.slot === 'Weapon 2');
+  assert.equal(mh.skillDisabled, false);
+  assert.equal(oh.skillDisabled, true);
+  assert.ok((oh.replacingTraits?.blockChance || 0) > 0);
+  const boots = results.find((r) => r.id === 'runes + granted skill gem socket');
+  assert.equal(boots.traits.type, 'Boots');
+  assert.ok(boots.traits.energyShield > 0 && boots.traits.evasion > 0);
+});

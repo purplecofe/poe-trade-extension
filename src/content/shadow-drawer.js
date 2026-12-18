@@ -1,6 +1,5 @@
 import { formatStatForClipboard, searchStatsBilingual } from '../core/translator.js';
 import { openTradeSearch } from '../core/protocol.js';
-import { formatPct, formatSigned, trend } from '../core/pob-delta.js';
 import {
   DEFAULT_FOLDER_ID,
   addBookmark,
@@ -270,16 +269,6 @@ option { background: #19191a; color: #f3f3f0; }
 .pob-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
 .pob-stat span { display: block; font-size: 11px; color: #9b9b96; }
 .pob-stat b { font-size: 15px; font-weight: 600; }
-.pob-slot { margin-top: 10px; padding: 8px 10px; background: #19191a; }
-.pob-slot-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; white-space: nowrap; }
-.pob-slot-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: #9b9b96; }
-.pob-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; font-size: 12px; }
-.pob-kv dt { color: #9b9b96; }
-.pob-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.pob-up { color: #7fd17f; }
-.pob-down { color: #e07a6a; }
-.pob-warn { margin-top: 6px; font-size: 12px; color: #e0b04f; }
-.pob-unparsed { margin: 6px 0 0; padding-left: 16px; font-size: 11px; color: #9b9b96; }
 @media (prefers-reduced-motion: reduce) {
   .drawer, .switch::before { transition: none; }
 }
@@ -347,8 +336,7 @@ export function createShadowDrawer({
     pobError: '',
     pobEditing: false,
     pobCodeDraft: '',
-    pobConfirmClear: false,
-    pobItem: null // { name, summary } of the item whose 比較 button was clicked
+    pobConfirmClear: false
   };
 
   let toastTimer = null;
@@ -897,59 +885,13 @@ export function createShadowDrawer({
 
     if (build) {
       sections.push(
-        state.pobItem
-          ? renderPobItem(state.pobItem)
-          : el('p', { className: 'empty', textContent: '滑鼠移到搜尋結果上，點左下角的「比較」，查看換上該物品的完整差值。' })
+        el('p', {
+          className: 'empty',
+          textContent: '滑鼠移到搜尋結果上，點左下角的「比較」，以獨立彈窗查看完整數值比較。'
+        })
       );
     }
     return sections;
-  }
-
-  function renderPobItem({ name, summary }) {
-    const children = [el('p', { className: 'pob-title', textContent: name })];
-    if (summary.status === 'unsupported') {
-      children.push(el('p', { className: 'pob-sub', textContent: `PoB 不認得這件物品的基底（${summary.detail}），無法比較。` }));
-    }
-    if (summary.status === 'error') {
-      children.push(el('p', { className: 'pob-error', textContent: `PoB 無法比較這件物品：${summary.detail || summary.error}` }));
-    }
-    if (summary.status === 'no-slot') {
-      children.push(el('p', { className: 'pob-sub', textContent: '目前使用中的武器組沒有可以放這件物品的槽位。' }));
-    }
-    const tone = (v) => ({ up: 'pob-up', down: 'pob-down' })[trend(v)] || '';
-    const row = (label, text, value) => [
-      el('dt', { textContent: label }),
-      el('dd', { className: tone(value), textContent: text })
-    ];
-    for (const d of summary.slots || []) {
-      const resists = d.resists.filter((r) => Math.round(r.delta) !== 0);
-      children.push(
-        el('div', { className: 'pob-slot' }, [
-          el('div', { className: 'pob-slot-head' }, [
-            d.slotLabel,
-            el('span', {
-              textContent: d.replacing ? `取代 ${d.replacing}` : '空槽位',
-              title: d.replacing || ''
-            })
-          ]),
-          el('dl', { className: 'pob-kv' }, [
-            ...row('命中 DPS', formatPct(d.dps), d.dps),
-            ...row('EHP', formatPct(d.ehp), d.ehp),
-            ...row('生命', formatSigned(d.life), d.life),
-            ...row('能量護盾', formatSigned(d.energyShield), d.energyShield),
-            ...resists.flatMap((r) => row(`${r.label}抗性`, `${formatSigned(r.delta)}%`, r.delta))
-          ]),
-          ...d.warnings.map((w) => el('p', { className: 'pob-warn', textContent: `⚠ ${w}` }))
-        ])
-      );
-    }
-    if (summary.unparsed?.length) {
-      children.push(
-        el('p', { className: 'pob-warn', textContent: `⚠ 以下 ${summary.unparsed.length} 行詞綴 PoB 尚未支援，差值未計入：` }),
-        el('ul', { className: 'pob-unparsed' }, summary.unparsed.map((line) => el('li', { textContent: line })))
-      );
-    }
-    return el('div', { className: 'pob-section' }, children);
   }
 
   function renderBody() {
@@ -1194,9 +1136,8 @@ export function createShadowDrawer({
       }
     },
     notify: showToast,
-    // 比較 button: show one item's full comparison, or with null just the PoB tab (to import a build).
-    showPobItem(pobItem) {
-      state.pobItem = pobItem;
+    // Open the PoB tab when the user clicks 比較 without a saved build.
+    openPobTab() {
       if (state.activeTab !== 'pob') selectTab('pob');
       else renderBody();
       setDrawerOpen(true);

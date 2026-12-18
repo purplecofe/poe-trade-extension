@@ -21,6 +21,7 @@ import {
   syncDisplayModeText
 } from './dom-patcher.js';
 import { createShadowDrawer } from './shadow-drawer.js';
+import { createPobCompareModal } from './pob-compare-modal.js';
 import { tradeItemToPobText } from '../core/pob-item.js';
 import { summarizePobResult } from '../core/pob-delta.js';
 
@@ -197,11 +198,14 @@ async function init() {
     onPobClear: clearPobBuild
   });
 
+  const pobModal = createPobCompareModal({ doc: document });
+
   // Results belong to one build: a new build resets every button and computes nothing until clicked.
   function setPobBuild(build) {
     pobBuild = build || null;
     pobById.clear();
-    drawer.update({ pobBuild, pobItem: null });
+    pobModal.close();
+    drawer.update({ pobBuild });
     patchPobButtons();
   }
 
@@ -214,7 +218,11 @@ async function init() {
   }
 
   function showPobItem(id) {
-    drawer.showPobItem({ name: pobItems.get(id).name, summary: pobById.get(id) });
+    pobModal.open({
+      name: pobItems.get(id).name,
+      meta: pobBuild?.meta,
+      summary: pobById.get(id)
+    });
   }
 
   async function comparePobItem(id) {
@@ -238,7 +246,7 @@ async function init() {
 
   function onPobButtonClick(id) {
     if (!pobBuild) {
-      drawer.showPobItem(null); // the PoB tab, where the build is imported
+      drawer.openPobTab(); // the PoB tab, where the build is imported
       return;
     }
     const status = pobById.get(id)?.status;
@@ -265,6 +273,7 @@ async function init() {
   }
 
   drawer.mount();
+  pobModal.mount();
   drawer.update({ settings, dictionary, bookmarks, history, currentLeague });
 
   async function handleUrlChange(urlString = window.location.href) {
@@ -367,7 +376,12 @@ async function init() {
     if (STORAGE_KEYS.POB_BUILD in changes) {
       const next = changes[STORAGE_KEYS.POB_BUILD].newValue || null;
       // Another tab imported or removed a build; this tab's own change was already applied.
-      if ((next?.id || null) !== (pobBuild?.id || null)) setPobBuild(next);
+      if ((next?.id || null) !== (pobBuild?.id || null)) {
+        setPobBuild(next);
+      } else if (next && next.statsVersion !== pobBuild?.statsVersion) {
+        pobBuild = next;
+        drawer.update({ pobBuild });
+      }
     }
     if (changes[STORAGE_KEYS.DICTIONARY]?.newValue) {
       dictionary = changes[STORAGE_KEYS.DICTIONARY].newValue;

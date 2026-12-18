@@ -7,6 +7,7 @@ import {
   computeSlotDelta,
   formatPct,
   formatSigned,
+  pickCoreKeys,
   slotLabel,
   summarizePobResult,
   trend
@@ -86,4 +87,73 @@ test('formatting', () => {
   assert.equal(slotLabel('Weapon 2 Swap'), '副手（第二組）');
   assert.equal(slotLabel('Charm 2'), '護符 2');
   assert.equal(slotLabel('Something New'), 'Something New');
+});
+
+test('dynamic core rows follow item/replaced-item traits and suppress tiny-base % distortion', () => {
+  const fullBase = stats({
+    CombinedDPS: 10000, TotalDPS: 9500, TotalDotDPS: 500, Speed: 1.5, CritChance: 12, CritMultiplier: 2.3, HitChance: 100,
+    TotalEHP: 50000, PhysMaxHit: 8000, FireMaxHit: 16000, ColdMaxHit: 16000, LightningMaxHit: 16000, ChaosMaxHit: 12000,
+    Life: 3000, EnergyShield: 0, Armour: 20000, Evasion: 9, Ward: 0, BlockChance: 25,
+    FireResOverCap: 20, ColdResOverCap: 20, LightningResOverCap: 20, ChaosResOverCap: 4,
+    MoveSpeedMod: 1.4
+  });
+  const nextBoots = {
+    ...fullBase,
+    TotalEHP: 42000, PhysMaxHit: 7400, FireMaxHit: 15000, ColdMaxHit: 9000, LightningMaxHit: 15000, ChaosMaxHit: 8000,
+    Life: 2800, EnergyShield: 153, Armour: 17000, Evasion: 478,
+    ColdRes: 50, ColdResOverCap: 0, ChaosRes: 57, ChaosResOverCap: 0, MoveSpeedMod: 1.45
+  };
+  const d = computeSlotDelta(
+    fullBase,
+    { slot: 'Boots', replacing: 'Old Boots', replacingTraits: { armour: 500 }, stats: nextBoots },
+    { type: 'Boots', isWeapon: false, armour: 0, evasion: 361, energyShield: 118, ward: 0, blockChance: 0 }
+  );
+
+  const byKey = Object.fromEntries(d.coreRows.map((r) => [r.key, r]));
+  // Core includes traits from both new item (ES, Evasion) and replaced item (Armour) + Boots MoveSpeed + regressions
+  assert.ok(byKey.TotalEHP);
+  assert.ok(byKey.EnergyShield);
+  assert.ok(byKey.Armour);
+  assert.ok(byKey.Evasion);
+  assert.ok(byKey.MoveSpeedMod);
+  assert.ok(byKey.ColdRes && byKey.ColdRes.capDrop);
+  assert.ok(byKey.ColdMaxHit); // split elemental MaxHit because Cold dropped below Fire/Lightning
+  assert.ok(byKey.ChaosMaxHit); // >5% drop surfaced automatically
+  // Tiny base (Evasion 9 -> 478) must NOT emit +5211%
+  assert.equal(byKey.Evasion.diffText, '+469');
+  // Warnings surface resist cap drop
+  assert.ok(d.warnings.some((w) => w.includes('冰冷抗性跌破上限')));
+  // Detail rows carry all remaining non-core stats across groups without duplicating core keys
+  const overlap = d.detailRows.filter((r) => byKey[r.key]);
+  assert.equal(overlap.length, 0);
+  assert.ok(d.detailRows.some((r) => r.group === '攻擊面'));
+});
+
+test('elemental max hit merges when equal in both base and next, and overcap-only resist change is flagged clearly', () => {
+  const fullBase = stats({
+    CombinedDPS: 5000, PhysMaxHit: 5000, FireMaxHit: 10000, ColdMaxHit: 10000, LightningMaxHit: 10000, ChaosMaxHit: 7000,
+    FireRes: 75, FireResOverCap: 30, ColdRes: 75, ColdResOverCap: 10, LightningRes: 75, LightningResOverCap: 10, ChaosRes: 75, ChaosResOverCap: 0
+  });
+  const next = {
+    ...fullBase,
+    FireResOverCap: 12 // lost 18 overcap while capped stays 75%
+  };
+  const d = computeSlotDelta(fullBase, { slot: 'Ring 1', skillDisabled: true, stats: next }, { type: 'Ring', isWeapon: false });
+  const fireRow = d.coreRows.find((r) => r.key === 'FireRes');
+  assert.equal(fireRow.curText, '75% (+30)');
+  assert.equal(fireRow.nextText, '75% (+12)');
+  assert.equal(fireRow.diffText, '−18% 超上限');
+  assert.equal(fireRow.capDrop, false);
+  const allRows = [...d.coreRows, ...d.detailRows];
+  assert.ok(allRows.some((r) => r.key === 'EleMaxHit'));
+  assert.ok(!allRows.some((r) => r.key === 'FireMaxHit'));
+  assert.ok(d.warnings.includes('主技能無法使用（可能缺少對應武器或盾牌）'));
+});
+
+test('weapon core keys prioritize DPS, speed, and crit chance', () => {
+  const baseWep = stats({ CombinedDPS: 20000, Speed: 1.5, CritChance: 8 });
+  const keys = pickCoreKeys({ type: 'One Hand Mace', isWeapon: true }, null, baseWep, baseWep);
+  assert.ok(keys.has('CombinedDPS'));
+  assert.ok(keys.has('Speed'));
+  assert.ok(keys.has('CritChance'));
 });
