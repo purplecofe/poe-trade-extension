@@ -14,6 +14,7 @@ import {
   applyDisplayClasses,
   applyTierSelectChange,
   patchAllRows,
+  patchPobBadge,
   patchInputPlaceholders,
   patchStatFilterTiers,
   patchUiLabels,
@@ -126,7 +127,7 @@ async function init() {
           settings,
           dict: dictionary,
           win: window,
-          pobById: pobBuild ? pobById : null
+          pobById
         });
       } while (patchDirty);
     } finally {
@@ -203,12 +204,19 @@ async function init() {
   }
 
   async function setPobBuild(build) {
-    pobBuild = build ? { id: build.id, meta: build.meta, stats: build.stats } : null;
+    pobBuild = build || null;
     pobById.clear();
     pobItemId = null;
     drawer.update({ pobBuild, pobItem: null });
-    await repatchRows();
+    repatchPobBadges();
     if (pobBuild) await comparePobItems([...pobRawById.keys()]);
+  }
+
+  // PoB state only changes the badges, so skip the full row patch (translation, prices, ...).
+  function repatchPobBadges() {
+    for (const row of document.querySelectorAll('.resultset > div.row[data-id]')) {
+      patchPobBadge(document, row, pobById.get(row.getAttribute('data-id')));
+    }
   }
 
   async function comparePobItems(ids) {
@@ -223,7 +231,7 @@ async function init() {
       entries.push({ id, text });
     }
     if (entries.length === 0) return;
-    await repatchRows();
+    repatchPobBadges();
     const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_COMPARE, entries });
     if (pobBuild?.id !== buildId) return; // the build changed while PoB was computing
     if (res?.ok && res.buildId !== buildId) {
@@ -231,14 +239,13 @@ async function init() {
       for (const { id } of entries) pobById.delete(id);
       return;
     }
-    for (const { id } of entries) {
-      if (!res?.ok) pobById.set(id, { status: 'error', error: res?.error || 'ENGINE_ERROR' });
-    }
-    for (const result of res?.ok ? res.results : []) {
-      pobById.set(result.id, summarizePobResult(pobBuild.stats, result));
+    if (!res?.ok) {
+      for (const { id } of entries) pobById.set(id, { status: 'error', error: res?.error || 'ENGINE_ERROR' });
+    } else {
+      for (const result of res.results) pobById.set(result.id, summarizePobResult(pobBuild.stats, result));
     }
     if (entries.some(({ id }) => id === pobItemId)) showPobItem();
-    await repatchRows();
+    repatchPobBadges();
   }
 
   async function importPobBuild(code) {
@@ -390,6 +397,9 @@ async function init() {
   // Debounced MutationObserver for SPA dynamic results, dropdown switches & static UI labels
   let patchScheduled = false;
   let lastUrl = window.location.href;
+  const OWN_NODES =
+    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-badge';
+  const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
   const observer = new MutationObserver((mutations) => {
     // Ignore our own injected nodes and blanked direct text nodes
     const hasRelevantChange = mutations.some((m) => {
@@ -398,13 +408,10 @@ async function init() {
       }
       const targetEl = m.target?.nodeType === 3 ? m.target.parentElement : m.target;
       if (!targetEl) return false;
-      if (
-        targetEl.closest?.(
-          '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-badge'
-        )
-      ) {
-        return false;
-      }
+      if (targetEl.closest?.(OWN_NODES)) return false;
+      // Inserting or removing one of our nodes (e.g. the PoB badge beside the price) is not a page change.
+      const changed = m.type === 'childList' ? [...m.addedNodes, ...m.removedNodes] : [];
+      if (changed.length && changed.every(isOwnNode)) return false;
       return m.type === 'childList' || m.type === 'characterData';
     });
     if (!hasRelevantChange || patchScheduled) return;

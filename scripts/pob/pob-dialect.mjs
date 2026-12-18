@@ -5,7 +5,7 @@ const OPS = ['...', '..=', '..', '==', '~=', '<=', '>=', '<<', '>>', '//', '::',
 	'+', '-', '*', '/', '%', '^', '#', '&', '~', '|', '<', '>', '=', '(', ')', '{', '}', '[', ']', ';', ':', ',', '.'];
 const BINOPS = new Set(['+', '-', '*', '/', '%', '^', '..', '==', '~=', '<=', '>=', '<', '>', 'and', 'or', '&', '|', '~', '<<', '>>', '//', ',', '=']);
 
-export function tokenize(src) {
+function tokenize(src) {
 	const toks = [];
 	let i = 0;
 	const n = src.length;
@@ -51,9 +51,6 @@ export function tokenize(src) {
 	return toks;
 }
 
-// index helpers over significant tokens
-const sig = (toks) => toks.map((t, i) => (t.t === 'ws' ? -1 : i)).filter((i) => i >= 0);
-
 // Walk back from position p (exclusive, index into toks) over a suffixed expression; returns start index.
 function exprStart(toks, p) {
 	let k = p - 1;
@@ -82,7 +79,7 @@ export function transpile(src, opts = {}) {
 	// LuaJIT ignores `local _ENV = nil`; 5.2+ honours it and PoB's dkjson then reads globals.
 	src = src.replace(/^local _ENV = nil.*$/m, '-- (_ENV block removed)');
 	const toks = tokenize(src);
-	const stats = { compound: 0, safeNav: 0, continue: 0 };
+	const stats = { compound: 0, safeNav: 0, lambda: 0, continue: 0 };
 	// 1) safe navigation: X?.name -> (X or {}).name ; X?.[k] / X?[k] -> (X or {})[k]
 	for (let i = 0; i < toks.length; i++) {
 		const t = toks[i];
@@ -97,7 +94,6 @@ export function transpile(src, opts = {}) {
 		}
 	}
 	// 1b) lambda: |a, b| -> expr  ->  function(a, b) return expr end
-	stats.lambda = 0;
 	for (let i = 0; i < toks.length; i++) {
 		if (toks[i].v !== '|') continue;
 		let p = i - 1; while (p >= 0 && toks[p].t === 'ws') p--;
@@ -173,7 +169,6 @@ export function transpile(src, opts = {}) {
 			} else if (t.v === 'continue' && !(() => { let q = out.length - 1; while (q >= 0 && out[q].t === 'ws') q--; return q >= 0 && (out[q].v === 'goto' || out[q].v === '::'); })()) {
 				for (let k = stack.length - 1; k >= 0; k--) {
 					if (stack[k].kind === 'loop' || stack[k].kind === 'repeat') { stack[k].used = true; out.push({ t: 'raw', v: `goto __continue_${stack[k].id}` }); stats.continue++; break; }
-					if (stack[k].kind === 'block' && stack[k].fn) break;
 				}
 				continue;
 			}

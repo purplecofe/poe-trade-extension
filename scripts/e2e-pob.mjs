@@ -4,9 +4,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { buildMockTradeHtml, launchExtensionContext } from './e2e-interactive.mjs';
+import { buildMockTradeHtml, getServiceWorker, launchExtensionContext } from './e2e-interactive.mjs';
+import { encodePobCode } from './pob/export-code.mjs';
 import { formatPct, summarizePobResult } from '../src/core/pob-delta.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,8 +16,6 @@ const TRADE_URL = 'https://www.pathofexile.com/trade2/search/poe2/Conquerors%20o
 const BUILD = 'pob-build-warrior.xml';
 
 const readJson = async (name) => JSON.parse(await fs.readFile(path.join(FIXTURES, name), 'utf8'));
-const toExportCode = (xml) =>
-  zlib.deflateSync(Buffer.from(xml, 'utf8')).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
 
 async function main() {
   const [{ cases }, golden, ninja, xml] = await Promise.all([
@@ -48,8 +46,7 @@ async function main() {
 
   try {
     context = await launchExtensionContext(userDataDir);
-    let [sw] = context.serviceWorkers();
-    if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 8000 });
+    const sw = await getServiceWorker(context);
     const hasEngine = () => sw.evaluate(() => chrome.offscreen.hasDocument());
 
     await context.route('https://www.pathofexile.com/**', async (route) => {
@@ -116,7 +113,7 @@ async function main() {
     await page.waitForSelector('.pob-error', { timeout: 10000 });
     check('link instead of code is rejected', (await page.textContent('.pob-error')).includes('連結'));
 
-    await page.fill('textarea[data-k="pob-code"]', toExportCode(xml));
+    await page.fill('textarea[data-k="pob-code"]', encodePobCode(xml));
     let t0 = Date.now();
     await page.click('button[data-k="pob-import"]');
     await page.waitForSelector('.pob-stats', { timeout: 60000 });

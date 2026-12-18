@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
-import { ENGINE_DIR, buildEngine } from './pob/build-engine.mjs';
+import { ENGINE_DIR, buildEngine, engineIsCurrent } from './pob/build-engine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -38,8 +38,7 @@ async function main() {
     )
   );
 
-  const engineBuilt = await fs.stat(path.join(ENGINE_DIR, 'engine.bin')).catch(() => null);
-  if (!engineBuilt) await buildEngine();
+  if (!(await engineIsCurrent())) await buildEngine();
 
   await Promise.all([
     fs.cp(ENGINE_DIR, path.join(DIST, 'pob'), { recursive: true }),

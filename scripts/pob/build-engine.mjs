@@ -85,6 +85,31 @@ export function patchFloatMark(glue) {
   return out;
 }
 
+// Everything baked into the engine besides the pinned PoB zip: when any of it changes, rebuild.
+const ENGINE_INPUTS = [
+  'scripts/pob/build-engine.mjs',
+  'scripts/pob/pob-dialect.mjs',
+  'src/pob/pob-prelude.lua',
+  'src/pob/pob-driver.lua',
+  'node_modules/wasmoon/dist/glue.wasm'
+];
+
+async function inputsHash() {
+  const bufs = await Promise.all(ENGINE_INPUTS.map((p) => fs.readFile(path.join(ROOT, p))));
+  return sha256(Buffer.concat([Buffer.from(POB_SHA256), ...bufs]));
+}
+
+// True when .cache/pob/engine was built from the current inputs.
+export async function engineIsCurrent() {
+  const idx = await fs.readFile(path.join(ENGINE_DIR, 'engine.idx.json'), 'utf8').catch(() => null);
+  if (!idx) return false;
+  try {
+    return JSON.parse(idx).inputs === (await inputsHash());
+  } catch {
+    return false;
+  }
+}
+
 export async function buildEngine() {
   const zip = await loadPobZip();
   const files = [];
@@ -126,7 +151,7 @@ export async function buildEngine() {
   await fs.mkdir(ENGINE_DIR, { recursive: true });
   await Promise.all([
     fs.writeFile(path.join(ENGINE_DIR, 'engine.bin'), Buffer.concat(files.map(([, d]) => d))),
-    fs.writeFile(path.join(ENGINE_DIR, 'engine.idx.json'), JSON.stringify({ pobVersion: POB_VERSION, files: index })),
+    fs.writeFile(path.join(ENGINE_DIR, 'engine.idx.json'), JSON.stringify({ pobVersion: POB_VERSION, inputs: await inputsHash(), files: index })),
     fs.writeFile(path.join(ENGINE_DIR, 'glue.wasm'), patchFloatMark(glue)),
     fs.writeFile(path.join(ENGINE_DIR, 'LICENSE-PathOfBuilding.md'), license),
     fs.copyFile(path.join(ROOT, 'node_modules/wasmoon/LICENSE'), path.join(ENGINE_DIR, 'LICENSE-wasmoon.txt'))

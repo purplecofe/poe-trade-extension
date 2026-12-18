@@ -327,6 +327,11 @@ export function buildMockTradeHtml() {
 </html>`;
 }
 
+export async function getServiceWorker(context) {
+  const [sw] = context.serviceWorkers();
+  return sw || context.waitForEvent('serviceworker', { timeout: 8000 });
+}
+
 export async function launchExtensionContext(userDataDir) {
   return chromium.launchPersistentContext(userDataDir, {
     headless: false,
@@ -392,8 +397,7 @@ async function main() {
       origin: 'https://www.pathofexile.com'
     });
 
-    let [sw] = context.serviceWorkers();
-    if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 8000 });
+    const sw = await getServiceWorker(context);
     const extensionId = new URL(sw.url()).host;
 
     let poeNinjaRequestCount = 0;

@@ -30,22 +30,21 @@ async function engine(op, args) {
   return result || { ok: false, error: 'PoB engine did not respond' };
 }
 
+// The build summary ({ id, meta, stats }) and its XML live under separate keys, so storage
+// change events reaching every trade tab carry only the small summary.
 async function storedBuild() {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.POB_BUILD);
   return stored[STORAGE_KEYS.POB_BUILD] || null;
 }
 
-function summary(build) {
-  return { id: build.id, importedAt: build.importedAt, meta: build.meta, stats: build.stats };
-}
-
 // Load the stored build into the engine. Idempotent: the engine skips a build it already holds.
 async function loadStoredBuild() {
-  const build = await storedBuild();
+  const stored = await chrome.storage.local.get([STORAGE_KEYS.POB_BUILD, STORAGE_KEYS.POB_XML]);
+  const build = stored[STORAGE_KEYS.POB_BUILD];
   if (!build) return { ok: true, build: null };
-  const result = await engine('load', { id: build.id, xml: build.xml });
+  const result = await engine('load', { id: build.id, xml: stored[STORAGE_KEYS.POB_XML] });
   if (!result.ok) return { ok: false, error: result.error };
-  return { ok: true, build: summary(build) };
+  return { ok: true, build };
 }
 
 export async function setPobBuild(code) {
@@ -61,28 +60,33 @@ export async function setPobBuild(code) {
     // The engine restores the previous build itself; keep storage pointing at it.
     return { ok: false, error: result.error, code: 'POB_REJECTED' };
   }
-  const build = { id, xml, importedAt: Date.now(), meta: result.meta, stats: result.stats };
-  await chrome.storage.local.set({ [STORAGE_KEYS.POB_BUILD]: build });
-  return { ok: true, build: summary(build) };
+  const build = { id, meta: result.meta, stats: result.stats };
+  await chrome.storage.local.set({ [STORAGE_KEYS.POB_XML]: xml, [STORAGE_KEYS.POB_BUILD]: build });
+  return { ok: true, build };
 }
 
 export async function clearPobBuild() {
-  await chrome.storage.local.remove(STORAGE_KEYS.POB_BUILD);
+  await chrome.storage.local.remove([STORAGE_KEYS.POB_BUILD, STORAGE_KEYS.POB_XML]);
   if (await hasEngine()) await chrome.offscreen.closeDocument();
   return { ok: true, build: null };
 }
 
 // Called when a trade page opens: start the engine and load the build before the first compare.
-export async function getPobState() {
-  return loadStoredBuild();
-}
+export const getPobState = loadStoredBuild;
 
+// Compare against the build the engine already holds; only send the XML again when the
+// engine reports it lost the build (fresh offscreen document or rebuilt Lua state).
 export async function comparePobItems(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return { ok: true, buildId: null, results: [] };
-  const state = await loadStoredBuild();
-  if (!state.ok || !state.build) return { ok: false, error: state.error || 'NO_BUILD' };
-  const result = await engine('compare', { id: state.build.id, entries });
-  return result.ok ? { ok: true, buildId: state.build.id, results: result.results } : result;
+  const build = await storedBuild();
+  if (!build) return { ok: false, error: 'NO_BUILD' };
+  let result = await engine('compare', { id: build.id, entries });
+  if (result.error === 'BUILD_NOT_LOADED') {
+    const state = await loadStoredBuild();
+    if (!state.ok) return state;
+    result = await engine('compare', { id: build.id, entries });
+  }
+  return result.ok ? { ok: true, buildId: build.id, results: result.results } : result;
 }
 
 // The engine holds ~0.5–0.7 GB, so it only lives while a trade page is open.

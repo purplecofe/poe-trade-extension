@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import test from 'node:test';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { decodePobCode, pobBuildId } from '../src/core/pob-code.js';
+import { encodePobCode as toCode } from '../scripts/pob/export-code.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const xml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pob-build-warrior.xml'), 'utf8');
-// What PoB's Export -> Generate produces: zlib deflate, base64 with - and _ instead of + and /.
-const toCode = (text) => zlib.deflateSync(Buffer.from(text, 'utf8')).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
 
 const rejects = (input, code) => assert.rejects(decodePobCode(input), (err) => err.code === code);
 

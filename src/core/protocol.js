@@ -36,7 +36,8 @@ export const STORAGE_KEYS = {
   BOOKMARKS: 'poe2zh_bookmarks',
   HISTORY: 'poe2zh_history',
   BACKOFF: 'poe2zh_backoff',
-  POB_BUILD: 'poe2zh_pob_build'
+  POB_BUILD: 'poe2zh_pob_build',
+  POB_XML: 'poe2zh_pob_xml'
 };
 
 export const DEFAULT_SETTINGS = {

@@ -895,9 +895,12 @@ export function createShadowDrawer({
       );
     }
 
-    if (build && state.pobItem) sections.push(renderPobItem(state.pobItem));
-    if (build && !state.pobItem) {
-      sections.push(el('p', { className: 'empty', textContent: '點擊搜尋結果上的 PoB 標籤，查看換上該物品的完整差值。' }));
+    if (build) {
+      sections.push(
+        state.pobItem
+          ? renderPobItem(state.pobItem)
+          : el('p', { className: 'empty', textContent: '點擊搜尋結果上的 PoB 標籤，查看換上該物品的完整差值。' })
+      );
     }
     return sections;
   }

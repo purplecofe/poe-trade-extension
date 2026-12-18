@@ -1,10 +1,10 @@
-import { stripPoeMarkup } from './translator.js';
+import { normalizeMod } from './translator.js';
 
 const POB_RARITY = { Normal: 'NORMAL', Magic: 'MAGIC', Rare: 'RARE', Unique: 'UNIQUE' };
 
 function modLines(mods, tag = '') {
   return (mods || [])
-    .map((m) => stripPoeMarkup(typeof m === 'string' ? m : m?.description))
+    .map((m) => normalizeMod(m).plainEn)
     .flatMap((s) => s.split('\n'))
     .filter(Boolean)
     .map((line) => tag + line);

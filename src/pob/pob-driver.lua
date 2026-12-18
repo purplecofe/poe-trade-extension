@@ -55,7 +55,7 @@ function pob_load(xml)
 		local promptMsg = __mainObject__.promptMsg
 		if promptMsg then
 			__mainObject__.promptMsg = nil
-			error({ restart = true, message = tostring(promptMsg):gsub("%^%d", ""):match("Error:%s*(.-)\n") or tostring(promptMsg) })
+			error({ message = tostring(promptMsg):gsub("%^%d", ""):match("Error:%s*(.-)\n") or tostring(promptMsg) })
 		end
 		local base
 		calcFunc, base = build.calcsTab:GetMiscCalculator()
@@ -66,11 +66,7 @@ function pob_load(xml)
 	if not ok then
 		calcFunc = nil
 		-- restart: this Lua state can no longer load builds; the caller must create a new runtime.
-		if type(result) == "table" then
-			result = { ok = false, error = result.message, restart = true }
-		else
-			result = { ok = false, error = tostring(result), restart = true }
-		end
+		result = { ok = false, error = type(result) == "table" and result.message or tostring(result), restart = true }
 	end
 	return json.encode(result)
 end

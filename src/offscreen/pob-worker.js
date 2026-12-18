@@ -6,11 +6,20 @@ let loaded = null; // { id, result } of the build the Lua state currently holds
 let lastGood = null; // { id, xml } to restore after the state has to be rebuilt
 let queue = Promise.resolve();
 
-async function startRuntime() {
+let filesPromise = null; // engine files, kept so a rebuilt Lua state does not fetch 38 MB again
+
+async function fetchEngineFiles() {
   const [indexRes, bundleRes] = await Promise.all([fetch('/pob/engine.idx.json'), fetch('/pob/engine.bin')]);
   if (!indexRes.ok || !bundleRes.ok) throw new Error('PoB engine files are missing from the extension');
-  const index = await indexRes.json();
-  const bundle = new Uint8Array(await bundleRes.arrayBuffer());
+  return { index: await indexRes.json(), bundle: new Uint8Array(await bundleRes.arrayBuffer()) };
+}
+
+async function startRuntime() {
+  filesPromise ??= fetchEngineFiles().catch((err) => {
+    filesPromise = null;
+    throw err;
+  });
+  const { index, bundle } = await filesPromise;
   return createPobRuntime({ wasmUri: '/pob/glue.wasm', index, bundle });
 }
 
