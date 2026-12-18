@@ -72,8 +72,10 @@ async function init() {
   const initResp = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_INIT_STATE });
   if (!initResp?.ok) return;
 
-  // Preload PoB: start the engine and load the saved build while the user is still searching.
-  const pobStatePromise = chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_GET_STATE });
+  // The saved build's summary is all the 比較 buttons need, so read it without waiting for the engine.
+  const pobStoredPromise = chrome.storage.local.get(STORAGE_KEYS.POB_BUILD);
+  // Preload PoB: start the engine and load the saved build while the user is still looking at results.
+  const pobPreloadPromise = chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_PRELOAD });
 
   let settings = initResp.settings;
   let dictionary = initResp.dictionary;
@@ -442,9 +444,10 @@ async function init() {
 
   observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
   (async () => {
-    const pobState = await pobStatePromise;
-    if (pobState?.ok && pobState.build) setPobBuild(pobState.build);
-    else if (pobState && !pobState.ok) drawer.update({ pobError: `PoB 引擎無法啟動：${pobState.error}` });
+    const build = (await pobStoredPromise)[STORAGE_KEYS.POB_BUILD];
+    if (build && !pobBuild) setPobBuild(build);
+    const res = await pobPreloadPromise;
+    if (res && !res.ok) drawer.update({ pobError: `PoB 引擎無法啟動：${res.error}` });
   })().catch((err) => console.warn('[poe2zh] PoB preload failed', err));
   patchUiLabels(document, tradeRoot, dictionary, settings);
   patchInputPlaceholders(tradeRoot, dictionary, settings);

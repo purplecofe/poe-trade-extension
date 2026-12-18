@@ -24,7 +24,7 @@ import {
 import {
   clearPobBuild,
   comparePobItems,
-  getPobState,
+  preloadPob,
   setPobBuild,
   watchTradeTabs
 } from './pob-service.js';
@@ -337,8 +337,8 @@ async function handleMessage(message) {
     case RUNTIME_TYPES.POB_CLEAR_BUILD:
       return clearPobBuild();
 
-    case RUNTIME_TYPES.POB_GET_STATE:
-      return getPobState();
+    case RUNTIME_TYPES.POB_PRELOAD:
+      return preloadPob();
 
     case RUNTIME_TYPES.POB_COMPARE:
       return comparePobItems(message.entries);

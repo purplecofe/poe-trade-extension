@@ -72,7 +72,7 @@ export async function clearPobBuild() {
 }
 
 // Called when a trade page opens: start the engine and load the build before the first compare.
-export const getPobState = loadStoredBuild;
+export const preloadPob = loadStoredBuild;
 
 // Compare against the build the engine already holds; only send the XML again when the
 // engine reports it lost the build (fresh offscreen document or rebuilt Lua state).

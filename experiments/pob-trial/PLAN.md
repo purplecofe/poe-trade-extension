@@ -1,12 +1,12 @@
 # PoB 試裝比較：實作計畫
 
-目標：使用者貼上 PoB 匯出碼後，市集每件物品顯示一個 ΔDPS／ΔEHP 小標籤，點擊後在側欄顯示完整比較。數字要與 PoB2 本體一致。
+目標：使用者貼上 PoB 匯出碼後，市集每件物品有一個「比較」按鈕，點擊後才計算這件物品的 ΔDPS／ΔEHP，顯示在按鈕上，並在側欄顯示完整比較。數字要與 PoB2 本體一致。
 
 產品決策見 REPORT.md「已決定」一節：
 - 只比較目前使用中的武器組。
 - DPS 用命中 DPS（TotalDPS），並沿用構築檔裡的設定。
 - 構築來源是 PoB 匯出碼。
-- 物品小標籤與側欄完整比較都做。
+- 物品上的結果與側欄完整比較都做。2026-12-19 起改成點擊「比較」才計算，見步驟 6。
 - 打開市集時就預先載入引擎。
 
 ## 資料形狀
@@ -31,7 +31,7 @@ type PobItemResult =
 type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; res: Record<string, number>; newUnmetReq: string[] };
 ```
 
-- `dps: null` 表示基準 TotalDPS 為 0，例如純 DoT 構築。這時小標籤的 DPS 欄位顯示「—」，不改用其他口徑。
+- `dps: null` 表示基準 TotalDPS 為 0，例如純 DoT 構築。這時按鈕上的 DPS 顯示「—」，不改用其他口徑。
 - `newUnmetReq` 只列出「這件物品造成的新增屬性缺口」，也就是基準值已滿足、換上後才變成不滿足的屬性。
 
 ## 模組邊界
@@ -43,11 +43,11 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
 | 差值計算 | `src/core/pob-delta.js` | 基準 `PobStats` 加上比較結果 → `PobDelta`。純函式。 |
 | 引擎打包 | `scripts/pob/` | 下載指定版本的 PoB2、驗 SHA-256、轉譯方言（`scripts/pob/pob-dialect.mjs`）、修補 Lua wasm，輸出 `dist/pob/`。 |
 | 引擎執行 | `src/offscreen/pob-engine.{html,js}` 與 `pob-driver.lua` | 載入 wasmoon 與 PoB，常駐 Lua 狀態；處理 `LOAD_BUILD` 與 `COMPARE`。 |
-| 訊息轉送 | `src/background/service-worker.js` | 新增 `POB_SET_BUILD`、`POB_GET_STATE`、`POB_COMPARE`；確保 offscreen 文件存在。 |
-| 物品小標籤 | `src/content/dom-patcher.js`（新函式 `patchPobBadge`） | 在物品列加上 ΔDPS／ΔEHP 小標籤。 |
+| 訊息轉送 | `src/background/service-worker.js` | 新增 `POB_SET_BUILD`、`POB_PRELOAD`、`POB_COMPARE`；確保 offscreen 文件存在。 |
+| 比較按鈕 | `src/content/dom-patcher.js`（新函式 `patchPobButton`） | 在物品列加上「比較」按鈕，依狀態顯示文字或 ΔDPS／ΔEHP。 |
 | 側欄分頁 | `src/content/shadow-drawer.js`（新增「PoB」分頁） | 匯入匯出碼、顯示構築摘要、單件物品的完整比較表。 |
 
-- 原始物品 JSON 另外存一份：`normalizeFetchedEntry` 只保留翻譯所需欄位，所以 isolated 端另建 `pobRawById`。
+- `normalizeFetchedEntry` 只保留翻譯所需欄位，所以 isolated 端收到物品時就轉成 PoB 物品文字，存在 `pobItems`。轉不出來的物品沒有按鈕。
 - 「只比較使用中的武器組」不需要另外寫程式：driver 原本就只挑 `slot.weaponSet` 等於目前武器組的槽位，這正是 PoB 自己的判斷。
 
 ## 技術選擇
@@ -147,6 +147,34 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
   - 引擎已在執行時重新整理頁面，到小標籤全部出現：0.5 秒。
   - 關掉引擎後重開市集頁面，靠預先載入到小標籤出現：3.6 秒。
 - 寬度小於 1600px 時，打開的側欄會用遮罩蓋住搜尋結果，所以測試在點小標籤前先按 Esc 關掉側欄。這是既有的設計，不是錯誤。
+
+## 步驟 6：改為點擊才計算（2026-12-19）
+
+- 移除自動比較與價格旁的小標籤。物品載入、匯入或更換構築時，都不再送出比較。
+- 每列在市集自己的 `.searchBy` 按鈕右邊加上「比較」按鈕。
+  - 位置沿用市集的規則：以 `.row` 定位，`bottom: 8px`，`.copy` 顯示時用兄弟選擇器右移 38px，不需要 JS。
+  - 未比較時跟市集按鈕一樣只在 hover 時出現；計算中或有結果時常駐。
+  - 結果疊成兩行（DPS／EHP），寬度約減半，少蓋到右邊的物品文字。
+- 按鈕只由三個值決定：有沒有構築、物品能不能轉換、`pobById` 裡的比較狀態。
+  - 狀態沒有記錄代表還沒比較；其餘是 `{ status: 'pending' }` 或 `summarizePobResult()` 的結果。
+  - 結果依物品 id 快取。更換構築只清除結果，不重新計算。
+- 頁面載入時直接從 storage 讀構築摘要，按鈕立即可用，不必等引擎。
+
+### 預先載入（A）與點擊時才啟動（B）的比較
+
+方法：`npm run e2e:pob` 的計時，A、B 交替各跑 5 次；記憶體另用一次性腳本，加總測試瀏覽器整個行程樹的 private bytes。測試時 CPU 約 90% 忙碌（使用者的遊戲在執行），所以交替執行，讓兩邊受到相同干擾。
+
+| 指標 | A 預先載入 | B 點擊時才啟動 |
+|---|---|---|
+| 瀏覽 8 秒後第一次點擊到出結果 | 42 ms（37～43） | 3109 ms（2834～3699） |
+| 之後再點另一件 | 34 ms（33～35） | 33 ms（32～53） |
+| 開頁後立刻點擊 | 2991 ms（2650～3110） | 3229 ms（2814～3704） |
+| 開頁 8 秒、不點擊時引擎是否執行 | 是（5/5） | 否（5/5） |
+| 開頁 8 秒、不點擊時行程樹 private bytes | 849～852 MB | 376～410 MB |
+
+- B 的第一次點擊幾乎全花在引擎啟動。冷啟動拆解（3 次）：建立 offscreen 文件 9～10 ms、引擎開機 2560～2840 ms、載入構築 575～752 ms、比較一件 26～27 ms。
+- A 的點擊是比較一件（約 26 ms）加上內容腳本 → SW → offscreen → worker 的往返。
+- 結論：B 省下約 450 MB，但第一次點擊慢約 3 秒，不是兩方面都勝出，所以保留 A。
 
 ## 已知風險
 
