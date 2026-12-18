@@ -1,0 +1,345 @@
+import {
+  BRIDGE_TYPES,
+  POE2ZH_BRIDGE_SOURCE,
+  POE2ZH_ISOLATED_SOURCE,
+  RUNTIME_TYPES,
+  STORAGE_KEYS,
+  isValidBridgeMessage,
+  openTradeSearch
+} from '../core/protocol.js';
+import { extractActiveFilters } from '../core/highlighter.js';
+import { buildBilingualSearchPayload, normalizeFetchedEntry } from '../core/translator.js';
+import { summarizeQueryTitle } from '../core/bookmarks-history.js';
+import {
+  applyDisplayClasses,
+  patchAllRows,
+  patchInputPlaceholders,
+  patchUiLabels,
+  syncDisplayModeText
+} from './dom-patcher.js';
+import { createShadowDrawer } from './shadow-drawer.js';
+
+function detectLeagueFromUrl(urlString = window.location.href) {
+  const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)/i.exec(urlString);
+  const league = match ? decodeURIComponent(match[1]).trim() : '';
+  if (!league || /^poe2$/i.test(league)) return 'Standard';
+  return league;
+}
+
+function detectSearchSlugFromUrl(urlString = window.location.href) {
+  const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)\/([^/?#]+)/i.exec(urlString);
+  if (!match) return null;
+  const league = decodeURIComponent(match[1]).trim();
+  const queryId = decodeURIComponent(match[2]).trim();
+  if (!league || /^poe2$/i.test(league) || !queryId) return null;
+  return { league, queryId };
+}
+
+function waitForTradeRoot(timeoutMs = 8000) {
+  const existing = document.getElementById('trade');
+  if (existing) return Promise.resolve(existing);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (node) => {
+      if (settled) return;
+      settled = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve(node);
+    };
+
+    const observer = new MutationObserver(() => {
+      const node = document.getElementById('trade');
+      if (node) finish(node);
+    });
+
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    const timer = setTimeout(() => finish(document.getElementById('trade')), timeoutMs);
+  });
+}
+
+async function init() {
+  // Guard: never mount UI or fetch rates on Cloudflare challenge / non-trade error pages
+  const tradeRoot = await waitForTradeRoot();
+  if (!tradeRoot) return;
+
+  const initResp = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_INIT_STATE });
+  if (!initResp?.ok) return;
+
+  let settings = initResp.settings;
+  let dictionary = initResp.dictionary;
+  let bookmarks = initResp.bookmarks;
+  let history = initResp.history || [];
+
+  let currentLeague = detectLeagueFromUrl();
+  let currentRates = null;
+  let activeFilters = extractActiveFilters(null);
+  let lastCapturedSearch = null;
+  const itemsById = new Map();
+  let patchRunning = false;
+  let patchDirty = false;
+
+  applyDisplayClasses(document, settings);
+
+  async function refreshRates(league, forceRefresh = false) {
+    if (!chrome.runtime?.id) return;
+    currentLeague = league || detectLeagueFromUrl();
+    const res = await chrome.runtime.sendMessage({
+      type: RUNTIME_TYPES.GET_CURRENCY_RATES,
+      league: currentLeague,
+      forceRefresh
+    });
+    if (res?.ok) {
+      currentRates = res.rates;
+      drawer.update({ currentLeague, rates: currentRates });
+      await repatchRows();
+    }
+  }
+
+  // Coalesces overlapping requests: a pass spans several frames, so re-run once instead of in parallel.
+  async function repatchRows() {
+    if (patchRunning) {
+      patchDirty = true;
+      return;
+    }
+    patchRunning = true;
+    try {
+      do {
+        patchDirty = false;
+        await patchAllRows({
+          doc: document,
+          itemsById,
+          activeFilters,
+          leagueRates: currentRates,
+          settings,
+          dict: dictionary,
+          win: window
+        });
+      } while (patchDirty);
+    } finally {
+      patchRunning = false;
+    }
+  }
+
+  function applySettings(nextSettings) {
+    settings = nextSettings;
+    applyDisplayClasses(document, settings);
+    syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
+    patchInputPlaceholders(tradeRoot, dictionary, settings);
+    drawer.update({ settings });
+    return repatchRows();
+  }
+
+  async function changeSettings(patch) {
+    const repatched = applySettings({ ...settings, ...patch });
+    if (chrome.runtime?.id) {
+      await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.SAVE_SETTINGS, settings: patch });
+    }
+    await repatched;
+  }
+
+  async function recordSearch(search) {
+    lastCapturedSearch = search;
+    const res = await chrome.runtime.sendMessage({
+      type: RUNTIME_TYPES.ADD_HISTORY,
+      entry: search
+    });
+    if (res?.ok) history = res.history;
+    drawer.update({ currentSearch: search, history });
+  }
+
+  function postToMainWorld(type, payload) {
+    window.postMessage(
+      { source: POE2ZH_ISOLATED_SOURCE, type, payload },
+      window.location.origin
+    );
+  }
+
+  const drawer = createShadowDrawer({
+    doc: document,
+    onSettingsChange: changeSettings,
+    onBookmarksChange: async (nextBookmarks, importedHistory = null) => {
+      bookmarks = nextBookmarks;
+      await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.SAVE_BOOKMARKS, bookmarks });
+      if (Array.isArray(importedHistory)) {
+        await chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: importedHistory });
+        history = importedHistory;
+      }
+      drawer.update({ bookmarks, history });
+    },
+    onClearHistory: async () => {
+      const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.CLEAR_HISTORY });
+      if (res?.ok) {
+        history = [];
+        drawer.update({ history });
+      }
+    },
+    onReplaySearch: (league, payload) =>
+      postToMainWorld(BRIDGE_TYPES.REPLAY_SEARCH_REQUEST, { league, payload }),
+    onRefreshRates: (league) => refreshRates(league, true)
+  });
+
+  drawer.mount();
+  drawer.update({ settings, dictionary, bookmarks, history, currentLeague });
+
+  async function handleUrlChange(urlString = window.location.href) {
+    const nextLeague = detectLeagueFromUrl(urlString);
+    if (nextLeague !== currentLeague) {
+      await refreshRates(nextLeague);
+    }
+
+    const slugInfo = detectSearchSlugFromUrl(urlString);
+    if (
+      slugInfo &&
+      (!lastCapturedSearch ||
+        lastCapturedSearch.queryId !== slugInfo.queryId ||
+        lastCapturedSearch.league !== slugInfo.league)
+    ) {
+      if (!chrome.runtime?.id) return;
+      await recordSearch({
+        league: slugInfo.league,
+        queryId: slugInfo.queryId,
+        total: null,
+        payload: null,
+        title: `${slugInfo.league} · ${slugInfo.queryId.slice(0, 12)}`
+      });
+    }
+  }
+
+  // Click on any price equivalent badge cycles target currency
+  document.addEventListener('click', async (event) => {
+    const badge = event.target?.closest?.('.poe2zh-price-eq');
+    if (!badge) return;
+    const order = ['dual', 'exalted', 'divine', 'chaos'];
+    const nextTarget = order[(order.indexOf(settings.currencyTarget || 'dual') + 1) % order.length];
+    await changeSettings({ currencyTarget: nextTarget });
+  });
+
+  // Listen to MAIN world bridge events
+  window.addEventListener('message', async (event) => {
+    if (!isValidBridgeMessage(event, POE2ZH_BRIDGE_SOURCE)) return;
+    const { type, payload } = event.data;
+
+    if (type === BRIDGE_TYPES.SEARCH_CAPTURED && payload) {
+      activeFilters = extractActiveFilters(payload.payload);
+      await recordSearch({
+        league: payload.league,
+        queryId: payload.queryId,
+        total: payload.total,
+        payload: payload.payload,
+        title: summarizeQueryTitle(payload.payload, dictionary)
+      });
+      if (payload.league && payload.league !== currentLeague) {
+        await refreshRates(payload.league);
+      }
+      await repatchRows();
+    } else if (type === BRIDGE_TYPES.ITEMS_CAPTURED && Array.isArray(payload?.items)) {
+      for (const rawEntry of payload.items) {
+        const normalized = normalizeFetchedEntry(rawEntry);
+        if (normalized?.id) {
+          itemsById.set(normalized.id, normalized);
+        }
+      }
+      await repatchRows();
+    } else if (type === BRIDGE_TYPES.URL_CHANGED && payload?.url) {
+      await handleUrlChange(payload.url);
+    } else if (type === BRIDGE_TYPES.REPLAY_SEARCH_RESPONSE && payload) {
+      if (payload.ok && payload.queryId) {
+        openTradeSearch(payload.league, payload.queryId);
+      } else {
+        drawer.notify(payload.error || '重播搜尋失敗');
+      }
+    }
+  });
+
+  function syncSearchIndexToMainWorld(dict) {
+    postToMainWorld(BRIDGE_TYPES.SEARCH_INDEX_SYNC, buildBilingualSearchPayload(dict));
+  }
+
+  postToMainWorld(BRIDGE_TYPES.BRIDGE_READY, {});
+  syncSearchIndexToMainWorld(dictionary);
+
+  window.addEventListener('popstate', async () => {
+    await handleUrlChange(window.location.href);
+  });
+
+  // Sync changes made from extension Popup
+  chrome.storage.onChanged.addListener(async (changes, areaName) => {
+    if (areaName !== 'local') return;
+    const nextSettings = changes[STORAGE_KEYS.SETTINGS]?.newValue;
+    // This tab's own changes were already applied by changeSettings()
+    if (nextSettings && Object.keys(nextSettings).some((k) => nextSettings[k] !== settings[k])) {
+      await applySettings({ ...settings, ...nextSettings });
+    }
+    if (changes[STORAGE_KEYS.DICTIONARY]?.newValue) {
+      dictionary = changes[STORAGE_KEYS.DICTIONARY].newValue;
+      syncSearchIndexToMainWorld(dictionary);
+      patchUiLabels(document, tradeRoot, dictionary, settings);
+      patchInputPlaceholders(tradeRoot, dictionary, settings);
+      drawer.update({ dictionary });
+    }
+  });
+
+  // Debounced MutationObserver for SPA dynamic results, dropdown switches & static UI labels
+  let patchScheduled = false;
+  let lastUrl = window.location.href;
+  const observer = new MutationObserver((mutations) => {
+    // Ignore our own injected nodes and blanked direct text nodes
+    const hasRelevantChange = mutations.some((m) => {
+      if (m.type === 'characterData' && m.target?.nodeType === 3 && m.target.nodeValue === '') {
+        return false;
+      }
+      const targetEl = m.target?.nodeType === 3 ? m.target.parentElement : m.target;
+      if (!targetEl) return false;
+      if (
+        targetEl.closest?.(
+          '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge'
+        )
+      ) {
+        return false;
+      }
+      return m.type === 'childList' || m.type === 'characterData';
+    });
+    if (!hasRelevantChange || patchScheduled) return;
+    patchScheduled = true;
+
+    window.requestAnimationFrame(async () => {
+      patchScheduled = false;
+      if (!chrome.runtime?.id) {
+        observer.disconnect();
+        return;
+      }
+      try {
+        if (window.location.href !== lastUrl) {
+          lastUrl = window.location.href;
+          await handleUrlChange(lastUrl);
+        }
+        patchUiLabels(document, tradeRoot, dictionary, settings);
+        patchInputPlaceholders(tradeRoot, dictionary, settings);
+        await repatchRows();
+      } catch (err) {
+        if (/Extension context invalidated/i.test(err?.message || '')) {
+          observer.disconnect();
+          return;
+        }
+        throw err;
+      }
+    });
+  });
+
+  observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
+  patchUiLabels(document, tradeRoot, dictionary, settings);
+  patchInputPlaceholders(tradeRoot, dictionary, settings);
+  syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
+  await handleUrlChange(window.location.href);
+  await refreshRates(currentLeague);
+}
+
+(async () => {
+  try {
+    await init();
+  } catch (err) {
+    console.warn('[poe2zh] init failed:', err);
+  }
+})();

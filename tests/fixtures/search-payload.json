@@ -1,0 +1,37 @@
+{
+  "league": "Conquerors of Wraeclast",
+  "queryId": "H4sIAAAAAAAAA1WO0QqDMAxF_yXPMmQtDP2VIZJpBoFOS5uOSem_L50vXZ6Se5KbmyEKSoowZti98L7BCJGWFPDhCEr344rvGeTwpBS3FTp4shMKJ-BVZfp4xwvLpR7M5joMxt56a3T3jS5R_fBitbd9KVOZGovTem7mpg0YWI6_fCpptFpf7WElob8AAAA",
+  "total": 10000,
+  "payload": {
+    "query": {
+      "status": {
+        "option": "securable"
+      },
+      "stats": [
+        {
+          "type": "and",
+          "filters": [
+            {
+              "id": "explicit.stat_3299347043",
+              "value": {
+                "min": 40
+              }
+            }
+          ]
+        }
+      ],
+      "filters": {
+        "type_filters": {
+          "filters": {
+            "rarity": {
+              "option": "rare"
+            }
+          }
+        }
+      }
+    },
+    "sort": {
+      "price": "asc"
+    }
+  }
+}

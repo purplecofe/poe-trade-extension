@@ -1,0 +1,711 @@
+import { formatEquivalentPrice } from '../core/currency.js';
+import { matchModToFilters } from '../core/highlighter.js';
+import {
+  formatPlaceholder,
+  normalizeMod,
+  translateItemName,
+  translateListedTime,
+  translateMod,
+  translateUiLabel
+} from '../core/translator.js';
+
+const BATCH_SIZE = 20;
+const hiddenTextOriginals = new WeakMap();
+const IGNORED_PURE_TAGS = new Set(['STRONG', 'B', 'MARK', 'EM']);
+const MOD_SELECTORS = [
+  ['implicit', '.implicitMod'],
+  ['explicit', '.explicitMod'],
+  ['enchant', '.enchantMod'],
+  ['fractured', '.fracturedMod'],
+  ['rune', '.runeMod'],
+  ['desecrated', '.desecratedMod'],
+  ['crafted', '.craftedMod'],
+  ['pseudo', '.pseudoMod']
+];
+
+// Nodes whose text is not part of the page's original label
+const NON_SOURCE_CLASSES = [
+  'poe2zh-ui-zh',
+  'poe2zh-mod-zh',
+  'poe2zh-item-zh',
+  'poe2zh-add-zh',
+  'poe2zh-req-zh',
+  'filter-tip'
+];
+const NON_PRICE_CLASSES = ['price-label', 'currency-text', 'poe2zh-price-eq', 'poe2zh-ui-zh'];
+
+const UI_LABEL_SELECTORS = [
+  'li[class^="menu-"] a > span',
+  '.filter-title.filter-title-clickable > span',
+  '.filter-title',
+  '.filter-group-header .title',
+  '.search-advanced-pane .title',
+  '.filter-group-header button',
+  '.mutate-type',
+  '.multiselect__placeholder',
+  '.multiselect__single',
+  '.multiselect__option > span',
+  '.multiselect__option',
+  '.search-bar button > span',
+  '.search-bar button',
+  '.controls button > span',
+  '.controls button',
+  '.btn.live-btn > span',
+  '.btn-group button',
+  '.load-more-btn > span',
+  '.load-more-btn',
+  '.ignore-btn',
+  '.btns button',
+  '.nav-tabs a',
+  '.tabs a',
+  '.whisper-btn',
+  '.direct-btn',
+  '.item-popup__property .lc > span:first-child',
+  '.item-popup__property--skill > span:not(.keyword)',
+  '.item-popup__property--requirements span[data-field] > span:not([style])',
+  '.price-label',
+  '[data-field="price"] > span:first-child',
+  '.currency-text > span',
+  '.info > small',
+  '.verifiedStatus',
+  '.results h3',
+  '#trade h3'
+];
+
+const RESULT_COUNT_RE = /^Showing\s+(\d+)\s+results?\s+\((\d+)\s+matched\)$/i;
+
+export function applyDisplayClasses(doc, settings) {
+  const root = doc?.documentElement;
+  if (!root?.classList) return;
+
+  root.classList.remove('poe2zh-mode-bilingual', 'poe2zh-mode-zh', 'poe2zh-mode-en');
+  const mode = settings?.displayMode || 'bilingual';
+  root.classList.add(`poe2zh-mode-${mode}`);
+
+  if (settings?.highlightEnabled !== false) {
+    root.classList.add('poe2zh-hl-on');
+  } else {
+    root.classList.remove('poe2zh-hl-on');
+  }
+
+  if (settings?.currencyEnabled !== false) {
+    root.classList.add('poe2zh-fx-on');
+  } else {
+    root.classList.remove('poe2zh-fx-on');
+  }
+}
+
+function nextFrame(win) {
+  if (win && typeof win.requestAnimationFrame === 'function') {
+    return new Promise((resolve) => win.requestAnimationFrame(resolve));
+  }
+  return Promise.resolve();
+}
+
+export async function runBatched(items, fn, win = typeof window !== 'undefined' ? window : null) {
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    const batch = items.slice(i, i + BATCH_SIZE);
+    await nextFrame(win);
+    for (const item of batch) {
+      fn(item);
+    }
+    if (globalThis.scheduler?.yield) {
+      await globalThis.scheduler.yield();
+    }
+  }
+}
+
+function hasAnyClass(node, classNames) {
+  return classNames.some((name) => node.classList?.contains(name));
+}
+
+function isSourceSpan(node) {
+  return node.tagName === 'SPAN' && !node.classList?.contains('poe2zh-ui-zh');
+}
+
+function ensureChildSpan(doc, parent, className, before = null) {
+  const existing = parent.querySelector(`.${className}`);
+  if (existing) return existing;
+  const span = doc.createElement('span');
+  span.className = className;
+  parent.insertBefore(span, before);
+  return span;
+}
+
+// Original text of a text node, even while it is blanked; keeps the stored original in sync.
+function readTextNode(node) {
+  if (node.nodeValue === '') return hiddenTextOriginals.get(node) || '';
+  if (hiddenTextOriginals.has(node)) hiddenTextOriginals.set(node, node.nodeValue);
+  return node.nodeValue || '';
+}
+
+function setTextNodeHidden(node, shouldHide) {
+  if (shouldHide) {
+    if (node.nodeValue !== '') {
+      hiddenTextOriginals.set(node, node.nodeValue);
+      node.nodeValue = '';
+    }
+  } else if (node.nodeValue === '' && hiddenTextOriginals.has(node)) {
+    node.nodeValue = hiddenTextOriginals.get(node);
+  }
+}
+
+function getLogicalDirectText(el) {
+  if (!el) return '';
+  if (el.childNodes && el.childNodes.length > 0) {
+    let out = '';
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3) out += readTextNode(node);
+    }
+    return out;
+  }
+  if (el._textContent) {
+    if (el._hiddenOrigText !== undefined) {
+      el._hiddenOrigText = el._textContent;
+    }
+    return el._textContent;
+  }
+  return el._hiddenOrigText || '';
+}
+
+function setDirectTextHidden(el, shouldHide) {
+  if (!el) return;
+  if (el.childNodes && el.childNodes.length > 0) {
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3) setTextNodeHidden(node, shouldHide);
+    }
+    return;
+  }
+  if (shouldHide) {
+    if (el._textContent) {
+      el._hiddenOrigText = el._textContent;
+      el._textContent = '';
+    }
+  } else if (!el._textContent && el._hiddenOrigText) {
+    el._textContent = el._hiddenOrigText;
+  }
+}
+
+export function syncDisplayModeText(rootEl, displayMode = 'bilingual') {
+  if (!rootEl) return;
+  const hideEn = displayMode !== 'en';
+
+  for (const el of rootEl.querySelectorAll('[data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"]')) {
+    setDirectTextHidden(el, hideEn);
+  }
+  for (const el of rootEl.querySelectorAll('.itemPopupAdditional')) {
+    for (const child of Array.from(el.children || [])) {
+      if (child.tagName === 'SPAN' && child.getAttribute?.('data-poe2zh-add-matched') === '1') {
+        setDirectTextHidden(child, hideEn);
+      }
+    }
+  }
+  patchRequirementsPrefix(null, rootEl, { displayMode });
+  for (const el of rootEl.querySelectorAll(
+    '.item-popup__header-line[data-poe2zh-item-translated="1"], .itemName[data-poe2zh-item-translated="1"]'
+  )) {
+    if (el.classList?.contains('itemName') && el.getAttribute('data-poe2zh-has-lc') === '1') continue;
+    setDirectTextHidden(el, hideEn);
+  }
+}
+
+function extractOwnTextWithoutInjected(el) {
+  if (!el) return '';
+  if (el.childNodes && el.childNodes.length > 0) {
+    let out = '';
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3) {
+        out += readTextNode(node);
+      } else if (node.nodeType === 1 && !hasAnyClass(node, NON_SOURCE_CLASSES)) {
+        out += extractOwnTextWithoutInjected(node);
+      }
+    }
+    return out;
+  }
+  if (Array.isArray(el.children) && el.children.length > 0) {
+    const childText = el.children
+      .filter((c) => !hasAnyClass(c, NON_SOURCE_CLASSES))
+      .map((c) => extractOwnTextWithoutInjected(c))
+      .join('');
+    return getLogicalDirectText(el) + childText;
+  }
+  return getLogicalDirectText(el);
+}
+
+function applyModHit(doc, modEl, hit) {
+  if (!hit.matched) {
+    modEl.removeAttribute('data-poe2zh-hit');
+    modEl.querySelector('.poe2zh-weight-badge')?.remove();
+    return;
+  }
+  modEl.setAttribute('data-poe2zh-hit', '1');
+  if (hit.weight === undefined) return;
+  const badge = ensureChildSpan(doc, modEl, 'poe2zh-weight-badge');
+  const label = `W:${hit.weight}`;
+  if (badge.textContent !== label) badge.textContent = label;
+  // Re-appending an already-last badge would retrigger our own MutationObserver every frame.
+  if (modEl.lastElementChild !== badge) modEl.appendChild(badge);
+}
+
+function patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict) {
+  const modEls = Array.from(rowEl.querySelectorAll('.item-mod'));
+  if (modEls.length === 0) return false;
+
+  const modsByStatId = new Map();
+  if (normalizedItem?.modsByDomain) {
+    for (const list of Object.values(normalizedItem.modsByDomain)) {
+      for (const m of list) {
+        if (m.statId && !modsByStatId.has(m.statId)) {
+          modsByStatId.set(m.statId, m);
+        }
+      }
+    }
+  }
+
+  for (const modEl of modEls) {
+    const fieldSpan =
+      modEl.querySelector('[data-field^="stat."]') ||
+      modEl.querySelector('.lc.s') ||
+      modEl.querySelector('.lc');
+    if (!fieldSpan) continue;
+
+    const dataField = fieldSpan.getAttribute('data-field') || '';
+    const statId = dataField.startsWith('stat.') ? dataField.slice(5) : '';
+    const mod =
+      (statId && modsByStatId.get(statId)) ||
+      normalizeMod({
+        description: extractOwnTextWithoutInjected(fieldSpan).trim(),
+        hash: dataField
+      });
+
+    if (!modEl.hasAttribute('data-poe2zh-mod-done')) {
+      const translated = translateMod(mod, dict);
+      if (translated.matched) {
+        modEl.setAttribute('data-poe2zh-translated', '1');
+        modEl.setAttribute('data-poe2zh-has-s-lc', '1');
+        const zhSpan = ensureChildSpan(doc, modEl, 'poe2zh-mod-zh', fieldSpan.nextSibling);
+        zhSpan.textContent = translated.tw;
+      }
+      modEl.setAttribute('data-poe2zh-mod-done', '1');
+    }
+
+    applyModHit(doc, modEl, matchModToFilters(mod, activeFilters));
+  }
+
+  return true;
+}
+
+function patchLegacyMods(doc, rowEl, normalizedItem, activeFilters, dict) {
+  if (!normalizedItem) return;
+
+  for (const [domain, selector] of MOD_SELECTORS) {
+    const modEls = Array.from(rowEl.querySelectorAll(selector));
+    const domainMods = normalizedItem.modsByDomain?.[domain] || [];
+
+    for (let i = 0; i < modEls.length; i++) {
+      const modEl = modEls[i];
+      const mod = domainMods[i];
+
+      if (mod && !modEl.hasAttribute('data-poe2zh-mod-done')) {
+        const translated = translateMod(mod, dict);
+        if (translated.matched) {
+          const hasLc = Boolean(modEl.querySelector('.lc'));
+          modEl.setAttribute('data-poe2zh-translated', '1');
+          modEl.setAttribute('data-poe2zh-has-lc', hasLc ? '1' : '0');
+          const zhSpan = ensureChildSpan(doc, modEl, 'poe2zh-mod-zh');
+          zhSpan.textContent = translated.tw;
+        }
+        modEl.setAttribute('data-poe2zh-mod-done', '1');
+      }
+
+      applyModHit(doc, modEl, matchModToFilters(mod, activeFilters));
+    }
+  }
+}
+
+function patchItemHeader(doc, rowEl, normalizedItem, dict, settings) {
+  const hideHeaderEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const headerLines = Array.from(rowEl.querySelectorAll('.item-popup__header-line'));
+  if (headerLines.length > 0) {
+    for (const lineEl of headerLines) {
+      if (!lineEl.hasAttribute('data-poe2zh-name-done')) {
+        const raw = extractOwnTextWithoutInjected(lineEl).trim();
+        const tw = (raw && dict?.items?.[raw]) || translateUiLabel(raw, dict);
+        if (tw) {
+          lineEl.setAttribute('data-poe2zh-item-translated', '1');
+          const nameSpan = ensureChildSpan(doc, lineEl, 'poe2zh-item-zh');
+          nameSpan.textContent = tw;
+        }
+        lineEl.setAttribute('data-poe2zh-name-done', '1');
+      }
+      if (lineEl.getAttribute('data-poe2zh-item-translated') === '1') {
+        setDirectTextHidden(lineEl, hideHeaderEn);
+      }
+    }
+    return;
+  }
+
+  if (!normalizedItem) return;
+  const headerEl = rowEl.querySelector('.itemHeader .itemName') || rowEl.querySelector('.itemName');
+  if (headerEl) {
+    if (!headerEl.hasAttribute('data-poe2zh-name-done')) {
+      const { twName, twBase } = translateItemName(normalizedItem.name, normalizedItem.baseType, dict);
+      const label = [twName, twBase].filter(Boolean).join(' · ');
+      if (label) {
+        const hasLc = Boolean(headerEl.querySelector('.lc'));
+        headerEl.setAttribute('data-poe2zh-item-translated', '1');
+        headerEl.setAttribute('data-poe2zh-has-lc', hasLc ? '1' : '0');
+        const nameSpan = ensureChildSpan(doc, headerEl, 'poe2zh-item-zh');
+        nameSpan.textContent = label;
+      }
+      headerEl.setAttribute('data-poe2zh-name-done', '1');
+    }
+    if (
+      headerEl.getAttribute('data-poe2zh-item-translated') === '1' &&
+      headerEl.getAttribute('data-poe2zh-has-lc') !== '1'
+    ) {
+      setDirectTextHidden(headerEl, hideHeaderEn);
+    }
+  }
+}
+
+function patchItemAdditional(doc, rootEl, dict, settings) {
+  if (!doc || !rootEl || !dict) return;
+  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const containers = rootEl.querySelectorAll('.itemPopupAdditional');
+  for (const container of containers) {
+    const spans = Array.from(container.children || []).filter(
+      (c) => c.tagName === 'SPAN' && c.hasAttribute?.('data-field')
+    );
+    for (const span of spans) {
+      const directLabel = getLogicalDirectText(span).trim();
+      if (!directLabel) continue;
+      if (span.getAttribute('data-poe2zh-add-src') !== directLabel) {
+        span.setAttribute('data-poe2zh-add-src', directLabel);
+        const tw = translateUiLabel(directLabel, dict);
+        if (tw) {
+          const firstValChild =
+            Array.from(span.children || []).find((c) => !c.classList?.contains('poe2zh-add-zh')) ||
+            null;
+          ensureChildSpan(doc, span, 'poe2zh-add-zh', firstValChild).textContent = tw;
+          span.setAttribute('data-poe2zh-add-matched', '1');
+        } else {
+          span.removeAttribute('data-poe2zh-add-matched');
+          span.querySelector('.poe2zh-add-zh')?.remove();
+        }
+      }
+      setDirectTextHidden(span, hideUiEn && span.getAttribute('data-poe2zh-add-matched') === '1');
+    }
+  }
+}
+
+function patchRequirementsPrefix(doc, rootEl, settings) {
+  if (!rootEl) return;
+  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const reqRows = rootEl.querySelectorAll('.item-popup__property--requirements');
+  for (const row of reqRows) {
+    const lcs = Array.from(row.children || []).filter((c) => c.classList?.contains('lc'));
+    for (const lc of lcs) {
+      if (lc.childNodes && lc.childNodes.length > 0) {
+        const reqNode = Array.from(lc.childNodes).find((node) => {
+          if (node.nodeType !== 3) return false;
+          return /^\s*Requires:\s*$/i.test(readTextNode(node));
+        });
+        if (!reqNode) continue;
+        if (doc && !lc.querySelector('.poe2zh-req-zh')) {
+          ensureChildSpan(doc, lc, 'poe2zh-req-zh', reqNode).textContent = '需求：';
+        }
+        setTextNodeHidden(reqNode, hideUiEn);
+      } else if (/^\s*Requires:\s*$/i.test(getLogicalDirectText(lc))) {
+        if (doc && !lc.querySelector('.poe2zh-req-zh')) {
+          ensureChildSpan(doc, lc, 'poe2zh-req-zh', lc.children?.[0] || null).textContent = '需求：';
+        }
+        setDirectTextHidden(lc, hideUiEn);
+      }
+    }
+  }
+}
+
+function extractTextForPriceAmount(el) {
+  if (!el) return '';
+  if (el.childNodes && el.childNodes.length > 0) {
+    let out = '';
+    for (const node of el.childNodes) {
+      if (node.nodeType === 3) {
+        out += node.nodeValue || '';
+      } else if (node.nodeType === 1 && !hasAnyClass(node, NON_PRICE_CLASSES)) {
+        out += extractTextForPriceAmount(node);
+      }
+    }
+    return out;
+  }
+  if (Array.isArray(el.children) && el.children.length > 0) {
+    return (
+      (el._textContent || '') +
+      el.children
+        .filter((c) => !hasAnyClass(c, NON_PRICE_CLASSES))
+        .map((c) => extractTextForPriceAmount(c))
+        .join('')
+    );
+  }
+  return el.textContent || '';
+}
+
+export function extractDomPrice(priceEl, dict) {
+  if (!priceEl) return null;
+  const img = priceEl.querySelector('.currency-text img');
+  let currencyId = (img?.getAttribute?.('alt') || img?.getAttribute?.('title') || '')
+    .trim()
+    .toLowerCase();
+
+  if (!currencyId) {
+    const curSpan = priceEl.querySelector('.currency-text > span') || priceEl.querySelector('.currency-text');
+    const rawCur = extractOwnTextWithoutInjected(curSpan).trim().toLowerCase();
+    if (rawCur) {
+      if (dict?.static?.[rawCur]) {
+        currencyId = rawCur;
+      } else if (dict?.static) {
+        for (const [id, entry] of Object.entries(dict.static)) {
+          if (entry?.en && entry.en.toLowerCase() === rawCur) {
+            currencyId = id;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (!currencyId) return null;
+  const amountScope = priceEl.querySelector('[data-field="price"]') || priceEl;
+  const rawNumText = extractTextForPriceAmount(amountScope).replace(/,/g, '');
+  const numMatch = /(\d+(?:\.\d+)?)/.exec(rawNumText);
+  const amount = numMatch ? Number(numMatch[1]) : NaN;
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  return { amount, currency: currencyId };
+}
+
+export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict) {
+  if (!doc || !rowEl) return;
+
+  const usedRealMods = patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict);
+  if (!usedRealMods) {
+    patchLegacyMods(doc, rowEl, normalizedItem, activeFilters, dict);
+  }
+
+  patchItemHeader(doc, rowEl, normalizedItem, dict, settings);
+  patchItemAdditional(doc, rowEl, dict, settings);
+  patchRequirementsPrefix(doc, rowEl, settings);
+
+  // Currency equivalent badge (retain stale cached rates during 429 rate-limit backoff)
+  const priceEl = rowEl.querySelector('.price');
+  const effectivePrice = normalizedItem?.price || (priceEl ? extractDomPrice(priceEl, dict) : null);
+  const eqText =
+    priceEl &&
+    formatEquivalentPrice(effectivePrice, leagueRates, settings?.currencyTarget || 'dual');
+  if (eqText) {
+    const badge = ensureChildSpan(doc, priceEl, 'poe2zh-price-eq');
+    badge.textContent = eqText;
+    badge.classList.toggle('poe2zh-price-stale', Boolean(leagueRates.stale));
+    const updatedAt = leagueRates.fetchedAt
+      ? new Date(leagueRates.fetchedAt).toLocaleTimeString('zh-TW', { hour12: false })
+      : '';
+    const staleReason =
+      leagueRates.status === 'rate_limited'
+        ? ' (限流中，顯示快取匯率)'
+        : leagueRates.stale
+          ? ' (已過期)'
+          : '';
+    badge.title = `${leagueRates.league} 匯率參考${staleReason} · 更新於 ${updatedAt}（點擊切換基準幣種）`;
+  } else {
+    priceEl?.querySelector('.poe2zh-price-eq')?.remove();
+  }
+
+  rowEl.setAttribute('data-poe2zh-patched', '1');
+}
+
+function ensureDirectSpan(doc, parent, className) {
+  const existing = Array.from(parent.children || []).find((c) => c.classList?.contains(className));
+  if (existing) return existing;
+  const span = doc.createElement('span');
+  span.className = className;
+  parent.appendChild(span);
+  return span;
+}
+
+function patchMultiSpanContainer(doc, container, dict) {
+  const spanChildren = Array.from(container.children || []).filter(isSourceSpan);
+  if (spanChildren.length === 0) return;
+
+  const joined = spanChildren
+    .map((s) => extractOwnTextWithoutInjected(s).trim())
+    .filter(Boolean)
+    .join(' ');
+  if (!joined) return;
+
+  const hasDirectZh = Array.from(container.children || []).some((c) =>
+    c.classList?.contains('poe2zh-ui-zh')
+  );
+  const needsPatch =
+    container.getAttribute('data-poe2zh-optdiv-src') !== joined ||
+    (container.getAttribute('data-poe2zh-optdiv-matched') === '1' && !hasDirectZh);
+  if (!needsPatch) return;
+
+  container.setAttribute('data-poe2zh-optdiv-src', joined);
+  const tw = translateUiLabel(joined, dict);
+  if (tw) {
+    container.setAttribute('data-poe2zh-optdiv-matched', '1');
+    const span = ensureDirectSpan(doc, container, 'poe2zh-ui-zh');
+    span.textContent = tw;
+  } else {
+    container.removeAttribute('data-poe2zh-optdiv-matched');
+    const existing = Array.from(container.children || []).find((c) =>
+      c.classList?.contains('poe2zh-ui-zh')
+    );
+    existing?.remove();
+  }
+}
+
+function patchOptionDivs(doc, rootEl, dict) {
+  if (!doc || !rootEl || !dict?.ui) return;
+  for (const opt of rootEl.querySelectorAll('.multiselect__option')) {
+    for (const child of Array.from(opt.children || [])) {
+      if (child.tagName === 'DIV') {
+        patchMultiSpanContainer(doc, child, dict);
+      }
+    }
+  }
+  for (const title of rootEl.querySelectorAll('.filter-title-clickable')) {
+    if (Array.from(title.children || []).filter(isSourceSpan).length >= 2) {
+      patchMultiSpanContainer(doc, title, dict);
+    }
+  }
+}
+
+export function patchUiLabels(doc, rootEl, dict, settings = null) {
+  if (!doc || !rootEl || !dict?.ui) return;
+  const hideUiEn = (settings?.displayMode || 'bilingual') !== 'en';
+  const candidates = rootEl.querySelectorAll(UI_LABEL_SELECTORS.join(','));
+  for (const el of candidates) {
+    // Skip single-line span child when a multi-span .filter-title-clickable handles the combined stat
+    if (
+      el.tagName === 'SPAN' &&
+      el.parentNode?.classList?.contains('filter-title-clickable') &&
+      Array.from(el.parentNode.children || []).filter(isSourceSpan).length >= 2
+    ) {
+      continue;
+    }
+
+    // Skip outer container when an inner span (direct or inside <div>) handles the label
+    if (
+      (el.classList?.contains('multiselect__option') ||
+        el.tagName === 'BUTTON' ||
+        el.tagName === 'A' ||
+        el.classList?.contains('filter-title-clickable')) &&
+      Array.from(el.children || []).some(
+        (c) =>
+          isSourceSpan(c) ||
+          (c.tagName === 'DIV' && Array.from(c.children || []).some(isSourceSpan))
+      )
+    ) {
+      continue;
+    }
+
+    const cleanRaw = extractOwnTextWithoutInjected(el).trim();
+    if (!cleanRaw) continue;
+    const hasInjectedZh = Array.from(el.children || []).some((c) =>
+      c.classList?.contains('poe2zh-ui-zh')
+    );
+    const needsPatch =
+      el.getAttribute('data-poe2zh-ui-src') !== cleanRaw ||
+      (el.getAttribute('data-poe2zh-ui-matched') === '1' && !hasInjectedZh);
+
+    if (needsPatch) {
+      el.setAttribute('data-poe2zh-ui-src', cleanRaw);
+
+      let tw = translateUiLabel(cleanRaw, dict);
+      if (!tw && el.tagName === 'SMALL') {
+        tw = translateListedTime(cleanRaw);
+      }
+      if (!tw && el.tagName === 'H3') {
+        const m = RESULT_COUNT_RE.exec(cleanRaw);
+        if (m) tw = `顯示 ${m[1]} 筆結果（共符合 ${m[2]} 筆）`;
+      }
+
+      if (tw) {
+        const hasOtherElementChildren = Array.from(el.children || []).some(
+          (c) =>
+            !c.classList?.contains('poe2zh-ui-zh') &&
+            !c.classList?.contains('filter-tip') &&
+            !IGNORED_PURE_TAGS.has(c.tagName)
+        );
+        if (!hasOtherElementChildren) {
+          el.setAttribute('data-poe2zh-ui-pure', '1');
+        } else {
+          el.removeAttribute('data-poe2zh-ui-pure');
+        }
+        el.setAttribute('data-poe2zh-ui-matched', '1');
+        const span = ensureChildSpan(doc, el, 'poe2zh-ui-zh');
+        span.textContent = tw;
+      } else {
+        el.removeAttribute('data-poe2zh-ui-matched');
+        el.removeAttribute('data-poe2zh-ui-pure');
+        el.querySelector('.poe2zh-ui-zh')?.remove();
+      }
+    }
+
+    const shouldHide =
+      hideUiEn &&
+      el.getAttribute('data-poe2zh-ui-pure') === '1' &&
+      el.getAttribute('data-poe2zh-ui-matched') === '1';
+    setDirectTextHidden(el, shouldHide);
+  }
+  patchOptionDivs(doc, rootEl, dict);
+  patchItemAdditional(doc, rootEl, dict, settings);
+  patchRequirementsPrefix(doc, rootEl, settings);
+}
+
+export function patchInputPlaceholders(rootEl, dict, settings) {
+  if (!rootEl || !dict) return;
+  const inputs = rootEl.querySelectorAll('input[placeholder]');
+  const displayMode = settings?.displayMode || 'bilingual';
+
+  for (const input of inputs) {
+    let orig = input.getAttribute('data-poe2zh-orig-ph');
+    if (orig === null) {
+      orig = input.getAttribute('placeholder') || '';
+      if (!orig) continue;
+      input.setAttribute('data-poe2zh-orig-ph', orig);
+    }
+    const tw = translateUiLabel(orig, dict);
+    const nextPh = formatPlaceholder(orig, tw, displayMode);
+    if (input.getAttribute('placeholder') !== nextPh) {
+      input.setAttribute('placeholder', nextPh);
+      input.placeholder = nextPh;
+    }
+  }
+}
+
+export async function patchAllRows({
+  doc,
+  itemsById,
+  activeFilters,
+  leagueRates,
+  settings,
+  dict,
+  win
+}) {
+  const rows = Array.from(doc.querySelectorAll('.resultset > div.row[data-id]'));
+  const targets = rows.map((row) => {
+    const id = row.getAttribute('data-id');
+    return {
+      row,
+      item: id && itemsById.has(id) ? itemsById.get(id) : null
+    };
+  });
+  await runBatched(
+    targets,
+    ({ row, item }) => patchItemRow(doc, row, item, activeFilters, leagueRates, settings, dict),
+    win
+  );
+}

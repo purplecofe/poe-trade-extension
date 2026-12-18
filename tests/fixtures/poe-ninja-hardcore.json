@@ -1,0 +1,21 @@
+{
+  "league": "Hardcore",
+  "data": {
+    "core": {
+      "items": [
+        {
+          "id": "exalted",
+          "name": "Exalted Orb",
+          "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+          "category": "Currency",
+          "detailsId": "exalted-orb"
+        }
+      ],
+      "rates": {},
+      "primary": "exalted",
+      "secondary": "divine"
+    },
+    "lines": [],
+    "items": []
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "PoE2 Trade 繁體中文化與交易助手",
+  "version": "0.1.0",
+  "description": "為 Path of Exile 2 官方交易市集提供繁體中文化、中英雙顯切換、書籤分類、歷史紀錄、命中詞綴高亮與通貨等值換算。",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.pathofexile.com/trade2/*",
+    "https://www.pathofexile.com/api/trade2/*",
+    "https://pathofexile.tw/api/trade2/*",
+    "https://poe.ninja/poe2/api/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "PoE2 Trade 繁中助手",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade2/*"
+      ],
+      "js": [
+        "content/main-world.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.pathofexile.com/trade2/*"
+      ],
+      "js": [
+        "content/isolated.js"
+      ],
+      "css": [
+        "content/overlay.css"
+      ],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ]
+}

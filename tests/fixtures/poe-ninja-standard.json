@@ -1,0 +1,266 @@
+{
+  "league": "Standard",
+  "data": {
+    "core": {
+      "items": [
+        {
+          "id": "chaos",
+          "name": "Chaos Orb",
+          "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
+          "category": "Currency",
+          "detailsId": "chaos-orb"
+        },
+        {
+          "id": "exalted",
+          "name": "Exalted Orb",
+          "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+          "category": "Currency",
+          "detailsId": "exalted-orb"
+        }
+      ],
+      "rates": {
+        "exalted": 0.1
+      },
+      "primary": "chaos",
+      "secondary": "exalted"
+    },
+    "lines": [
+      {
+        "id": "alch",
+        "primaryValue": 20,
+        "volumePrimaryValue": 10,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 0.5,
+        "sparkline": {
+          "totalChange": 28,
+          "data": [
+            null,
+            null,
+            null,
+            0,
+            28,
+            -89.33,
+            28
+          ]
+        }
+      },
+      {
+        "id": "exalted",
+        "primaryValue": 10,
+        "volumePrimaryValue": 1.67,
+        "maxVolumeCurrency": "chaos",
+        "maxVolumeRate": 0.1,
+        "sparkline": {
+          "totalChange": 900,
+          "data": [
+            null,
+            0,
+            null,
+            -54.7,
+            0,
+            -33.33,
+            900
+          ]
+        }
+      },
+      {
+        "id": "artificers",
+        "primaryValue": 15,
+        "volumePrimaryValue": 10,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 0.6667,
+        "sparkline": {
+          "totalChange": 200,
+          "data": [
+            null,
+            null,
+            null,
+            0,
+            150,
+            16.67,
+            200
+          ]
+        }
+      },
+      {
+        "id": "chaos",
+        "primaryValue": 1,
+        "volumePrimaryValue": 1.67,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 10,
+        "sparkline": {
+          "totalChange": -90,
+          "data": [
+            null,
+            0,
+            null,
+            306.7,
+            0,
+            100,
+            -90
+          ]
+        }
+      },
+      {
+        "id": "aug",
+        "primaryValue": 0.4,
+        "volumePrimaryValue": 1.67,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 25,
+        "sparkline": {
+          "totalChange": -40,
+          "data": [
+            null,
+            null,
+            null,
+            0,
+            -62.5,
+            -47.5,
+            -40
+          ]
+        }
+      },
+      {
+        "id": "lesser-jewellers-orb",
+        "primaryValue": 5,
+        "volumePrimaryValue": 6.67,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 2,
+        "sparkline": {
+          "totalChange": -50,
+          "data": [
+            null,
+            0,
+            null,
+            null,
+            0,
+            -33.33,
+            -50
+          ]
+        }
+      },
+      {
+        "id": "regal",
+        "primaryValue": 5,
+        "volumePrimaryValue": 3.33,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 2,
+        "sparkline": {
+          "totalChange": -25,
+          "data": [
+            null,
+            null,
+            null,
+            0,
+            -17.5,
+            -40.61,
+            -25
+          ]
+        }
+      },
+      {
+        "id": "greater-jewellers-orb",
+        "primaryValue": 60,
+        "volumePrimaryValue": 10,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 0.1667,
+        "sparkline": {
+          "totalChange": 50,
+          "data": [
+            null,
+            null,
+            null,
+            0,
+            25,
+            -3.12,
+            50
+          ]
+        }
+      },
+      {
+        "id": "whetstone",
+        "primaryValue": 4,
+        "volumePrimaryValue": 13.33,
+        "maxVolumeCurrency": "exalted",
+        "maxVolumeRate": 2.5,
+        "sparkline": {
+          "totalChange": -25.88,
+          "data": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            -25.88
+          ]
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "alch",
+        "name": "Orb of Alchemy",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyupgradetorare.webp",
+        "category": "Currency",
+        "detailsId": "orb-of-alchemy"
+      },
+      {
+        "id": "exalted",
+        "name": "Exalted Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtorare.webp",
+        "category": "Currency",
+        "detailsId": "exalted-orb"
+      },
+      {
+        "id": "artificers",
+        "name": "Artificer's Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddequipmentsocket.webp",
+        "category": "Currency",
+        "detailsId": "artificers-orb"
+      },
+      {
+        "id": "chaos",
+        "name": "Chaos Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
+        "category": "Currency",
+        "detailsId": "chaos-orb"
+      },
+      {
+        "id": "aug",
+        "name": "Orb of Augmentation",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtomagic.webp",
+        "category": "Currency",
+        "detailsId": "orb-of-augmentation"
+      },
+      {
+        "id": "lesser-jewellers-orb",
+        "name": "Lesser Jeweller's Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollsocketnumbers01.webp",
+        "category": "Currency",
+        "detailsId": "lesser-jewellers-orb"
+      },
+      {
+        "id": "regal",
+        "name": "Regal Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyupgrademagictorare.webp",
+        "category": "Currency",
+        "detailsId": "regal-orb"
+      },
+      {
+        "id": "greater-jewellers-orb",
+        "name": "Greater Jeweller's Orb",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollsocketnumbers02.webp",
+        "category": "Currency",
+        "detailsId": "greater-jewellers-orb"
+      },
+      {
+        "id": "whetstone",
+        "name": "Blacksmith's Whetstone",
+        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyweaponquality.webp",
+        "category": "Currency",
+        "detailsId": "blacksmiths-whetstone"
+      }
+    ]
+  }
+}

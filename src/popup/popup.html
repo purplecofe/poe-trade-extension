@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoE2 Trade 繁中助手</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="popup">
+    <header class="head">
+      <h1>PoE2 Trade 繁中助手</h1>
+      <span id="dict-version" class="badge">詞庫載入中</span>
+    </header>
+
+    <section class="group">
+      <label class="label">顯示模式</label>
+      <div class="seg" id="mode-group">
+        <button data-mode="bilingual">中英雙顯</button>
+        <button data-mode="zh">純繁體中文</button>
+        <button data-mode="en">原文</button>
+      </div>
+    </section>
+
+    <section class="group row">
+      <label for="toggle-hl">命中詞綴高亮</label>
+      <input id="toggle-hl" type="checkbox" />
+    </section>
+
+    <section class="group row">
+      <label for="toggle-fx">通貨等值換算</label>
+      <input id="toggle-fx" type="checkbox" />
+    </section>
+
+    <section class="group">
+      <label class="label" for="currency-target">換算基準幣種</label>
+      <select id="currency-target">
+        <option value="dual">自動雙基準 (Exalted / Divine)</option>
+        <option value="exalted">崇高石 (Exalted)</option>
+        <option value="divine">神聖石 (Divine)</option>
+        <option value="chaos">混沌石 (Chaos)</option>
+      </select>
+    </section>
+
+    <section class="actions">
+      <button id="btn-refresh-dict" class="btn">更新官方最新詞庫</button>
+      <a class="btn link" href="https://www.pathofexile.com/trade2" target="_blank" rel="noreferrer">開啟 PoE2 市集</a>
+    </section>
+
+    <p id="status" class="status"></p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

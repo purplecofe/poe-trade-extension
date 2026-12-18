@@ -1,0 +1,587 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { parsePoeNinjaOverview } from '../src/core/currency.js';
+import { extractActiveFilters } from '../src/core/highlighter.js';
+import { normalizeFetchedEntry } from '../src/core/translator.js';
+import {
+  applyDisplayClasses,
+  extractDomPrice,
+  patchAllRows,
+  patchInputPlaceholders,
+  patchItemRow,
+  patchUiLabels,
+  syncDisplayModeText
+} from '../src/content/dom-patcher.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary.json'), 'utf8'));
+const searchFixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/search-payload.json'), 'utf8'));
+const fetchItems = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/fetch-items.json'), 'utf8'));
+const ninjaLeague = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/poe-ninja-league.json'), 'utf8'));
+
+// Minimal DOM mock implementing only standard DOM methods used by dom-patcher.
+function createMockDom() {
+  class MockClassList {
+    constructor(el) { this.el = el; this.set = new Set(); }
+    add(...names) { names.forEach((n) => this.set.add(n)); }
+    remove(...names) { names.forEach((n) => this.set.delete(n)); }
+    toggle(name, force) {
+      if (force === undefined) {
+        if (this.set.has(name)) this.set.delete(name);
+        else this.set.add(name);
+      } else if (force) this.set.add(name);
+      else this.set.delete(name);
+    }
+    contains(name) { return this.set.has(name); }
+  }
+
+  class MockElement {
+    constructor(tagName) {
+      this.tagName = tagName.toUpperCase();
+      this.children = [];
+      this.attributes = new Map();
+      this.classList = new MockClassList(this);
+      this._textContent = '';
+      this.title = '';
+    }
+    get className() { return Array.from(this.classList.set).join(' '); }
+    set className(val) {
+      this.classList.set = new Set(String(val).split(/\s+/).filter(Boolean));
+    }
+    get textContent() {
+      if (this.children.length === 0) return this._textContent;
+      return this._textContent + this.children.map((c) => c.textContent).join('');
+    }
+    set textContent(v) {
+      this._textContent = String(v);
+      this.children = [];
+    }
+    setAttribute(k, v) { this.attributes.set(k, String(v)); }
+    getAttribute(k) { return this.attributes.get(k) ?? null; }
+    hasAttribute(k) { return this.attributes.has(k); }
+    removeAttribute(k) { this.attributes.delete(k); }
+    appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+    remove() {
+      if (!this.parentNode) return;
+      this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+    }
+    matchesSelector(sel) {
+      if (sel === '.resultset > div.row[data-id]') {
+        return (
+          this.parentNode?.classList?.contains('resultset') &&
+          this.tagName === 'DIV' &&
+          this.classList.contains('row') &&
+          this.hasAttribute('data-id')
+        );
+      }
+      if (sel === 'input[placeholder]') {
+        return this.tagName === 'INPUT' && this.hasAttribute('placeholder');
+      }
+      if (sel === '[data-field^="stat."]') {
+        return (this.getAttribute('data-field') || '').startsWith('stat.');
+      }
+      if (sel === '.lc.s') {
+        return this.classList.contains('lc') && this.classList.contains('s');
+      }
+      if (sel === '.multiselect__option > div > span') {
+        return (
+          this.tagName === 'SPAN' &&
+          this.parentNode?.tagName === 'DIV' &&
+          this.parentNode?.parentNode?.classList?.contains('multiselect__option')
+        );
+      }
+      if (sel === '.multiselect__option > span') {
+        return this.tagName === 'SPAN' && this.parentNode?.classList?.contains('multiselect__option');
+      }
+      if (sel === '.load-more-btn > span') {
+        return this.tagName === 'SPAN' && this.parentNode?.classList?.contains('load-more-btn');
+      }
+      if (sel === '.info > small') {
+        return this.tagName === 'SMALL' && this.parentNode?.classList?.contains('info');
+      }
+      if (sel === '.currency-text img') {
+        return this.tagName === 'IMG' && Boolean(this.closest('.currency-text'));
+      }
+      if (sel === '[data-field="price"]') {
+        return this.getAttribute('data-field') === 'price';
+      }
+      if (sel === '.filter-title.filter-title-clickable > span') {
+        return (
+          this.tagName === 'SPAN' &&
+          this.parentNode?.classList?.contains('filter-title') &&
+          this.parentNode?.classList?.contains('filter-title-clickable')
+        );
+      }
+      if (sel === '.results h3' || sel === '#trade h3') {
+        return this.tagName === 'H3';
+      }
+      if (/^(?:\.[a-zA-Z0-9_-]+)*(?:\[[a-zA-Z0-9_-]+="[^"]*"\])+$/.test(sel)) {
+        const clsMatches = sel.match(/\.[a-zA-Z0-9_-]+/g) || [];
+        const attrMatches = [...sel.matchAll(/\[([a-zA-Z0-9_-]+)="([^"]*)"\]/g)];
+        return (
+          clsMatches.every((c) => this.classList.contains(c.slice(1))) &&
+          attrMatches.every(([, k, v]) => this.getAttribute(k) === v)
+        );
+      }
+      if (sel.startsWith('.')) {
+        const parts = sel.split(' ');
+        if (parts.length > 1) return this.classList.contains(parts[parts.length - 1].slice(1));
+        return this.classList.contains(sel.slice(1));
+      }
+      return false;
+    }
+    insertBefore(newChild, refChild) {
+      newChild.parentNode = this;
+      const idx = refChild ? this.children.indexOf(refChild) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, newChild);
+      else this.children.push(newChild);
+      return newChild;
+    }
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      return idx >= 0 && idx + 1 < this.parentNode.children.length
+        ? this.parentNode.children[idx + 1]
+        : null;
+    }
+    closest(selector) {
+      let cur = this;
+      while (cur) {
+        if (selector.startsWith('#') && cur.getAttribute('id') === selector.slice(1)) return cur;
+        if (selector.startsWith('.') && cur.classList.contains(selector.slice(1))) return cur;
+        cur = cur.parentNode || null;
+      }
+      return null;
+    }
+    querySelectorAll(selector) {
+      const selectors = selector.split(',').map((s) => s.trim());
+      const out = [];
+      const walk = (node) => {
+        for (const child of node.children) {
+          if (selectors.some((s) => child.matchesSelector(s))) out.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return out;
+    }
+    querySelector(selector) {
+      return this.querySelectorAll(selector)[0] || null;
+    }
+  }
+
+  const root = new MockElement('html');
+  const body = new MockElement('body');
+  const resultset = new MockElement('div');
+  resultset.className = 'resultset';
+  body.appendChild(resultset);
+  root.appendChild(body);
+
+  return {
+    documentElement: root,
+    body,
+    resultset,
+    createElement: (tag) => new MockElement(tag),
+    querySelectorAll: (sel) => root.querySelectorAll(sel)
+  };
+}
+
+function buildRowFromItem(doc, rawEntry, rowIdOverride = null) {
+  const row = doc.createElement('div');
+  row.className = 'row';
+  row.setAttribute('data-id', rowIdOverride || rawEntry.id);
+
+  const header = doc.createElement('div');
+  header.className = 'itemHeader';
+  const nameEl = doc.createElement('div');
+  nameEl.className = 'itemName';
+  nameEl.textContent = rawEntry.item.baseType;
+  header.appendChild(nameEl);
+  row.appendChild(header);
+
+  const price = doc.createElement('div');
+  price.className = 'price';
+  price.textContent = `${rawEntry.listing.price.amount} ${rawEntry.listing.price.currency}`;
+  row.appendChild(price);
+
+  for (const mod of rawEntry.item.explicitMods || []) {
+    const modDiv = doc.createElement('div');
+    modDiv.className = 'explicitMod';
+    const lc = doc.createElement('span');
+    lc.className = 'lc';
+    lc.textContent = mod.description;
+    modDiv.appendChild(lc);
+    row.appendChild(modDiv);
+  }
+  return row;
+}
+
+test('patchItemRow preserves original Vue .lc text, is idempotent, and highlights consistently across modes', () => {
+  const doc = createMockDom();
+  const sample = fetchItems.result[0];
+  const row = buildRowFromItem(doc, sample);
+  doc.resultset.appendChild(row);
+
+  const norm = normalizeFetchedEntry(sample);
+  const filters = extractActiveFilters(searchFixture.payload);
+  const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
+  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
+
+  patchItemRow(doc, row, norm, filters, rates, settings, dict);
+  // Call twice to verify idempotency
+  patchItemRow(doc, row, norm, filters, rates, settings, dict);
+
+  const zhSpans = row.querySelectorAll('.poe2zh-mod-zh');
+  assert.ok(zhSpans.length > 0);
+  // Ensure no duplicate .poe2zh-mod-zh per mod line
+  const firstMod = row.querySelectorAll('.explicitMod')[0];
+  assert.equal(firstMod.querySelectorAll('.poe2zh-mod-zh').length, 1);
+  // Ensure Vue's original .lc node is completely intact
+  assert.equal(firstMod.querySelector('.lc').textContent, sample.item.explicitMods[0].description);
+
+  // Highlight attribute present
+  const hitMods = row.querySelectorAll('.explicitMod').filter((el) => el.getAttribute('data-poe2zh-hit') === '1');
+  assert.equal(hitMods.length, 1);
+
+  // Switching display modes leaves highlight attribute untouched
+  applyDisplayClasses(doc, { ...settings, displayMode: 'zh' });
+  assert.equal(doc.documentElement.classList.contains('poe2zh-mode-zh'), true);
+  assert.equal(hitMods[0].getAttribute('data-poe2zh-hit'), '1');
+});
+
+test('patchAllRows processes 60 rows cleanly in batches', async () => {
+  const doc = createMockDom();
+  const sample = fetchItems.result[0];
+  const normBase = normalizeFetchedEntry(sample);
+  const itemsById = new Map();
+
+  for (let i = 0; i < 60; i++) {
+    const id = `item_${i}`;
+    doc.resultset.appendChild(buildRowFromItem(doc, sample, id));
+    itemsById.set(id, { ...normBase, id });
+  }
+
+  const filters = extractActiveFilters(searchFixture.payload);
+  const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
+  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: true, currencyTarget: 'dual' };
+
+  await patchAllRows({ doc, itemsById, activeFilters: filters, leagueRates: rates, settings, dict, win: null });
+
+  const patchedRows = doc.resultset.children.filter((r) => r.getAttribute('data-poe2zh-patched') === '1');
+  assert.equal(patchedRows.length, 60);
+});
+
+test('patchUiLabels updates dropdown text dynamically and patchInputPlaceholders toggles modes cleanly', () => {
+  const doc = createMockDom();
+  const single = doc.createElement('span');
+  single.className = 'multiselect__single';
+  single.textContent = 'Any';
+  doc.body.appendChild(single);
+
+  const minInput = doc.createElement('input');
+  minInput.setAttribute('placeholder', 'min');
+  const searchInput = doc.createElement('input');
+  searchInput.setAttribute('placeholder', 'Search Items...');
+  doc.body.appendChild(minInput);
+  doc.body.appendChild(searchInput);
+
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  assert.equal(single.querySelector('.poe2zh-ui-zh').textContent, '任何');
+  assert.equal(single._textContent, '');
+
+  // Simulate Vue updating dropdown selection from "Any" to "Rare"
+  single.children = [];
+  single._textContent = 'Rare';
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  assert.equal(single.querySelector('.poe2zh-ui-zh').textContent, '稀有');
+  assert.equal(single.querySelectorAll('.poe2zh-ui-zh').length, 1);
+  assert.equal(single._textContent, '');
+
+  // Switching to en mode restores original English text cleanly
+  syncDisplayModeText(doc.body, 'en');
+  assert.equal(single._textContent, 'Rare');
+
+  patchInputPlaceholders(doc.body, dict, { displayMode: 'bilingual' });
+  assert.equal(minInput.getAttribute('placeholder'), '最小');
+  assert.equal(searchInput.getAttribute('placeholder'), '搜尋物品名稱或關鍵字...');
+
+  patchInputPlaceholders(doc.body, dict, { displayMode: 'en' });
+  assert.equal(minInput.getAttribute('placeholder'), 'min');
+  assert.equal(searchInput.getAttribute('placeholder'), 'Search Items...');
+});
+
+test('patchItemRow supports real PoE2 BEM .item-mod + data-field + .lc.l/.lc.r and .filter-tip exclusion', () => {
+  const doc = createMockDom();
+  const row = doc.createElement('div');
+  row.className = 'row';
+  row.setAttribute('data-id', 'real_bem_row');
+
+  const headerLine = doc.createElement('div');
+  headerLine.className = 'item-popup__header-line';
+  headerLine.textContent = 'Prismatic Ring';
+  row.appendChild(headerLine);
+
+  const modDiv = doc.createElement('div');
+  modDiv.className = 'item-mod item-mod--explicit';
+  const sLc = doc.createElement('span');
+  sLc.className = 's lc';
+  sLc.setAttribute('data-field', 'stat.explicit.stat_3299347043');
+  sLc.textContent = '+65 to maximum Life';
+  const lLc = doc.createElement('span');
+  lLc.className = 'lc l pr';
+  lLc.textContent = 'P2 [60—79]';
+  const rLc = doc.createElement('span');
+  rLc.className = 'lc r pr';
+  rLc.textContent = 'Stout (≥33)';
+  modDiv.appendChild(sLc);
+  modDiv.appendChild(lLc);
+  modDiv.appendChild(rLc);
+  row.appendChild(modDiv);
+  doc.resultset.appendChild(row);
+
+  // Also test .filter-title with .filter-tip and H3 result count
+  const filterTitle = doc.createElement('div');
+  filterTitle.className = 'filter-title';
+  filterTitle._textContent = 'Armour ';
+  const tip = doc.createElement('div');
+  tip.className = 'filter-tip';
+  tip.textContent = 'Includes base value';
+  filterTitle.appendChild(tip);
+  doc.body.appendChild(filterTitle);
+
+  const h3 = doc.createElement('h3');
+  h3.textContent = 'Showing 100 results (10000 matched)';
+  doc.body.appendChild(h3);
+
+  const filters = extractActiveFilters({
+    query: { stats: [{ type: 'and', filters: [{ id: 'explicit.stat_3299347043' }] }] }
+  });
+  patchItemRow(doc, row, null, filters, null, { displayMode: 'zh' }, dict);
+  patchUiLabels(doc, doc.body, dict);
+
+  // Real BEM mod translates without itemsById and preserves .lc.l and .lc.r
+  assert.equal(modDiv.getAttribute('data-poe2zh-has-s-lc'), '1');
+  assert.equal(modDiv.getAttribute('data-poe2zh-hit'), '1');
+  assert.equal(modDiv.querySelector('.poe2zh-mod-zh').textContent, '+65最大生命');
+  assert.equal(modDiv.children[1].className, 'poe2zh-mod-zh');
+  assert.equal(modDiv.children[2].textContent, 'P2 [60—79]');
+  assert.equal(headerLine.querySelector('.poe2zh-item-zh').textContent, dict.items['Prismatic Ring']);
+  // zh and bilingual modes blank headerLine EN text (Chinese-only); en restores original
+  assert.equal(headerLine._textContent, '');
+  syncDisplayModeText(doc.body, 'bilingual');
+  assert.equal(headerLine._textContent, '');
+  syncDisplayModeText(doc.body, 'en');
+  assert.equal(headerLine._textContent, 'Prismatic Ring');
+
+  // .filter-tip ignored so Armour translates cleanly
+  assert.equal(filterTitle.querySelector('.poe2zh-ui-zh').textContent, '護甲');
+  assert.equal(h3.querySelector('.poe2zh-ui-zh').textContent, '顯示 100 筆結果（共符合 10000 筆）');
+});
+
+test('patchItemRow translates Load More, Ignore Player, itemPopupAdditional, and DOM price fallback', () => {
+  const doc = createMockDom();
+  const row = doc.createElement('div');
+  row.className = 'row';
+  row.setAttribute('data-id', 'dom_fallback_row');
+
+  const additional = doc.createElement('div');
+  additional.className = 'itemPopupAdditional';
+  const arSpan = doc.createElement('span');
+  arSpan.setAttribute('data-field', 'ar');
+  arSpan._textContent = 'Armour';
+  const arVal = doc.createElement('span');
+  arVal.className = 'colourAugmented';
+  arVal.textContent = '262';
+  arSpan.appendChild(arVal);
+  additional.appendChild(arSpan);
+  row.appendChild(additional);
+
+  const priceEl = doc.createElement('div');
+  priceEl.className = 'price';
+  const priceField = doc.createElement('span');
+  priceField.setAttribute('data-field', 'price');
+  const amtSpan = doc.createElement('span');
+  amtSpan.textContent = '250';
+  const timesSpan = doc.createElement('span');
+  timesSpan.textContent = '×';
+  const curText = doc.createElement('span');
+  curText.className = 'currency-text';
+  const img = doc.createElement('img');
+  img.setAttribute('alt', 'exalted');
+  const curName = doc.createElement('span');
+  curName.textContent = 'Exalted Orb';
+  curText.appendChild(img);
+  curText.appendChild(curName);
+  priceField.appendChild(amtSpan);
+  priceField.appendChild(timesSpan);
+  priceField.appendChild(curText);
+  priceEl.appendChild(priceField);
+  row.appendChild(priceEl);
+
+  const ignoreBtn = doc.createElement('button');
+  ignoreBtn.className = 'btn ignore-btn';
+  ignoreBtn.textContent = 'Ignore Player';
+  row.appendChild(ignoreBtn);
+
+  const loadMoreBtn = doc.createElement('button');
+  loadMoreBtn.className = 'btn load-more-btn';
+  const loadMoreSpan = doc.createElement('span');
+  loadMoreSpan.textContent = 'Load More';
+  loadMoreBtn.appendChild(loadMoreSpan);
+  doc.body.appendChild(loadMoreBtn);
+
+  const infoDiv = doc.createElement('div');
+  infoDiv.className = 'info';
+  const listedSmall = doc.createElement('small');
+  listedSmall.textContent = 'listed 45 minutes ago';
+  infoDiv.appendChild(listedSmall);
+  row.appendChild(infoDiv);
+
+  const reqRow = doc.createElement('div');
+  reqRow.className = 'item-popup__property--requirements';
+  const reqLc = doc.createElement('span');
+  reqLc.className = 'lc';
+  reqLc._textContent = 'Requires: ';
+  const lvlSpan = doc.createElement('span');
+  lvlSpan.setAttribute('data-field', 'lvl');
+  lvlSpan.textContent = '51';
+  reqLc.appendChild(lvlSpan);
+  reqRow.appendChild(reqLc);
+  row.appendChild(reqRow);
+
+  doc.resultset.appendChild(row);
+
+  assert.deepEqual(extractDomPrice(priceEl, dict), { amount: 250, currency: 'exalted' });
+
+  const rates = parsePoeNinjaOverview(ninjaLeague.league, ninjaLeague.data, 1000);
+  patchItemRow(doc, row, null, [], rates, { displayMode: 'bilingual', currencyEnabled: true, currencyTarget: 'dual' }, dict);
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+
+  // .poe2zh-add-zh inserted BEFORE .colourAugmented so ::before ": " stays between label and number
+  assert.equal(arSpan.getAttribute('data-poe2zh-add-matched'), '1');
+  assert.equal(arSpan.children[0].className, 'poe2zh-add-zh');
+  assert.equal(arSpan.children[0].textContent, '護甲');
+  assert.equal(arSpan.children[1].className, 'colourAugmented');
+  assert.equal(arSpan._textContent, '');
+
+  assert.equal(ignoreBtn.querySelector('.poe2zh-ui-zh').textContent, '封鎖玩家');
+  assert.equal(ignoreBtn._textContent, '');
+  assert.equal(loadMoreSpan.querySelector('.poe2zh-ui-zh').textContent, '載入更多');
+  assert.equal(loadMoreSpan._textContent, '');
+  assert.equal(listedSmall.querySelector('.poe2zh-ui-zh').textContent, '45 分鐘前上架');
+  assert.equal(listedSmall._textContent, '');
+  assert.equal(reqLc.querySelector('.poe2zh-req-zh').textContent, '需求：');
+  assert.equal(reqLc._textContent, '');
+  assert.match(priceEl.querySelector('.poe2zh-price-eq')?.textContent || '', /^≈ [\d.]+ Div$/);
+
+  syncDisplayModeText(doc.body, 'en');
+  assert.equal(arSpan._textContent, 'Armour');
+  assert.equal(ignoreBtn._textContent, 'Ignore Player');
+  assert.equal(loadMoreSpan._textContent, 'Load More');
+  assert.equal(listedSmall._textContent, 'listed 45 minutes ago');
+  assert.equal(reqLc._textContent, 'Requires: ');
+});
+
+test('patchUiLabels handles nested div>span filter/stat options, multi-line stats, and v-html strong highlights cleanly', () => {
+  const doc = createMockDom();
+
+  // 1. Filter dropdown option: <span class="multiselect__option"><div><span>Any</span></div></span>
+  const optFilter = doc.createElement('span');
+  optFilter.className = 'multiselect__option';
+  const optFilterDiv = doc.createElement('div');
+  const optFilterSpan = doc.createElement('span');
+  optFilterSpan.textContent = 'Any';
+  optFilterDiv.appendChild(optFilterSpan);
+  optFilter.appendChild(optFilterDiv);
+  doc.body.appendChild(optFilter);
+
+  // 2. Stat dropdown option: <span class="multiselect__option"><i class="mutate-type">pseudo</i><div><span>+#% total to Cold Resistance</span></div></span>
+  const optStat = doc.createElement('span');
+  optStat.className = 'multiselect__option';
+  const statTag = doc.createElement('i');
+  statTag.className = 'mutate-type';
+  statTag.textContent = 'pseudo';
+  const optStatDiv = doc.createElement('div');
+  const optStatSpan = doc.createElement('span');
+  optStatSpan.textContent = '+#% total to Cold Resistance';
+  optStatDiv.appendChild(optStatSpan);
+  optStat.appendChild(statTag);
+  optStat.appendChild(optStatDiv);
+  doc.body.appendChild(optStat);
+
+  // 3. Multi-line stat option: <div><span><strong>Adds Abysses to a Map</strong> </span><span># use remaining</span></div>
+  const optAbyss = doc.createElement('span');
+  optAbyss.className = 'multiselect__option';
+  const optAbyssDiv = doc.createElement('div');
+  const abyssLine1 = doc.createElement('span');
+  const abyssStrong = doc.createElement('strong');
+  abyssStrong.textContent = 'Adds Abysses to a Map';
+  abyssLine1.appendChild(abyssStrong);
+  abyssLine1._textContent = ' ';
+  const abyssLine2 = doc.createElement('span');
+  abyssLine2.textContent = '# use remaining';
+  optAbyssDiv.appendChild(abyssLine1);
+  optAbyssDiv.appendChild(abyssLine2);
+  optAbyss.appendChild(optAbyssDiv);
+  doc.body.appendChild(optAbyss);
+
+  // 4. Selected multi-line stat filter title: .filter-title.filter-title-clickable
+  const selectedAbyssTitle = doc.createElement('span');
+  selectedAbyssTitle.className = 'filter-title filter-title-clickable';
+  const selLine1 = doc.createElement('span');
+  selLine1.textContent = 'Adds Abysses to a Map ';
+  const selLine2 = doc.createElement('span');
+  selLine2.textContent = '# use remaining';
+  selectedAbyssTitle.appendChild(selLine1);
+  selectedAbyssTitle.appendChild(selLine2);
+  doc.body.appendChild(selectedAbyssTitle);
+
+  // 5. Search Items option with <strong> highlight + v-html wipe recovery
+  const optSearch = doc.createElement('span');
+  optSearch.className = 'multiselect__option';
+  const optSearchSpan = doc.createElement('span');
+  optSearchSpan._textContent = 'Iron ';
+  const strongEl = doc.createElement('strong');
+  strongEl.textContent = 'Ring';
+  optSearchSpan.appendChild(strongEl);
+  optSearch.appendChild(optSearchSpan);
+  doc.body.appendChild(optSearch);
+
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+
+  // Filter option: outer skipped, div gets optdiv-matched with pure Chinese child
+  assert.equal(optFilter.getAttribute('data-poe2zh-ui-src'), null);
+  assert.equal(optFilterDiv.getAttribute('data-poe2zh-optdiv-matched'), '1');
+  assert.equal(optFilterDiv.querySelector('.poe2zh-ui-zh')?.textContent, '任何');
+
+  // Stat option: mutate tag pure Chinese-only, div gets optdiv-matched, outer skipped
+  assert.equal(statTag.getAttribute('data-poe2zh-ui-pure'), '1');
+  assert.equal(statTag.querySelector('.poe2zh-ui-zh').textContent, '偽屬性');
+  assert.equal(optStat.getAttribute('data-poe2zh-ui-src'), null);
+  assert.equal(optStatDiv.getAttribute('data-poe2zh-optdiv-matched'), '1');
+  assert.equal(optStatDiv.querySelector('.poe2zh-ui-zh').textContent, '+#% 冰冷抗性');
+
+  // Multi-line Abyss stat option & multi-line selected title
+  assert.equal(optAbyssDiv.getAttribute('data-poe2zh-optdiv-matched'), '1');
+  assert.equal(optAbyssDiv.querySelector('.poe2zh-ui-zh')?.textContent, '在地圖內加入一個深淵\n剩餘#次使用次數');
+  assert.equal(selectedAbyssTitle.getAttribute('data-poe2zh-optdiv-matched'), '1');
+  assert.equal(selectedAbyssTitle.querySelector('.poe2zh-ui-zh')?.textContent, '在地圖內加入一個深淵\n剩餘#次使用次數');
+
+  // Search autocomplete option with <strong>: treated as pure & re-injects if v-html wipes child
+  assert.equal(optSearchSpan.getAttribute('data-poe2zh-ui-pure'), '1');
+  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh').textContent, '鍛鐵戒指');
+  assert.equal(optSearchSpan._textContent, '');
+
+  // Simulate Vue v-html wiping .poe2zh-ui-zh while keeping data-poe2zh-ui-src
+  optSearchSpan.children = [strongEl];
+  optSearchSpan._textContent = 'Iron ';
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'bilingual' });
+  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh')?.textContent, '鍛鐵戒指');
+  assert.equal(optSearchSpan._textContent, '');
+
+  syncDisplayModeText(doc.body, 'en');
+  assert.equal(optSearchSpan._textContent, 'Iron ');
+});

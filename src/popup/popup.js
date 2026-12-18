@@ -1,0 +1,65 @@
+import { RUNTIME_TYPES } from '../core/protocol.js';
+
+function renderSettings(settings) {
+  const modeButtons = document.querySelectorAll('#mode-group button');
+  for (const btn of modeButtons) {
+    btn.classList.toggle('active', btn.dataset.mode === settings.displayMode);
+  }
+  document.getElementById('toggle-hl').checked = settings.highlightEnabled !== false;
+  document.getElementById('toggle-fx').checked = settings.currencyEnabled !== false;
+  document.getElementById('currency-target').value = settings.currencyTarget || 'dual';
+}
+
+async function savePatch(patch) {
+  const res = await chrome.runtime.sendMessage({
+    type: RUNTIME_TYPES.SAVE_SETTINGS,
+    settings: patch
+  });
+  if (res?.ok && res.settings) {
+    renderSettings(res.settings);
+  }
+}
+
+async function main() {
+  const statusEl = document.getElementById('status');
+  const versionEl = document.getElementById('dict-version');
+
+  const initRes = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_POPUP_STATE });
+  if (initRes?.ok) {
+    renderSettings(initRes.settings);
+    versionEl.textContent = `v${initRes.dictVersion || '-'} (${initRes.statsCount})`;
+  } else {
+    statusEl.textContent = '無法讀取擴充設定';
+  }
+
+  document.getElementById('mode-group').addEventListener('click', async (e) => {
+    const mode = e.target?.dataset?.mode;
+    if (!mode) return;
+    await savePatch({ displayMode: mode });
+  });
+
+  document.getElementById('toggle-hl').addEventListener('change', async (e) => {
+    await savePatch({ highlightEnabled: e.target.checked });
+  });
+
+  document.getElementById('toggle-fx').addEventListener('change', async (e) => {
+    await savePatch({ currencyEnabled: e.target.checked });
+  });
+
+  document.getElementById('currency-target').addEventListener('change', async (e) => {
+    await savePatch({ currencyTarget: e.target.value });
+  });
+
+  document.getElementById('btn-refresh-dict').addEventListener('click', async () => {
+    statusEl.textContent = '正在更新官方詞庫...';
+    const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.REFRESH_DICTIONARY });
+    if (res?.ok) {
+      versionEl.textContent = `v${res.info.version} (${res.info.statsCount})`;
+      statusEl.textContent = `詞庫已更新（${res.info.statsCount} 條詞綴）`;
+    } else {
+      statusEl.textContent = res?.error || '更新失敗';
+    }
+  });
+}
+
+main();
