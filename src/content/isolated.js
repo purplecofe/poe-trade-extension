@@ -14,15 +14,12 @@ import {
   applyDisplayClasses,
   applyTierSelectChange,
   patchAllRows,
-  patchPobBadge,
   patchInputPlaceholders,
   patchStatFilterTiers,
   patchUiLabels,
   syncDisplayModeText
 } from './dom-patcher.js';
 import { createShadowDrawer } from './shadow-drawer.js';
-import { tradeItemToPobText } from '../core/pob-item.js';
-import { summarizePobResult } from '../core/pob-delta.js';
 
 function detectLeagueFromUrl(urlString = window.location.href) {
   const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)/i.exec(urlString);
@@ -86,9 +83,6 @@ async function init() {
   let lastCapturedSearch = null;
   const itemsById = new Map();
   let pobBuild = null; // { id, meta, stats } of the build the engine holds
-  const pobRawById = new Map(); // trade item JSON, which the converter needs in full
-  const pobById = new Map(); // item id -> badge state from summarizePobResult, or { status: 'pending' }
-  let pobItemId = null; // item shown in the side panel
   let patchRunning = false;
   let patchDirty = false;
 
@@ -126,8 +120,7 @@ async function init() {
           leagueRates: currentRates,
           settings,
           dict: dictionary,
-          win: window,
-          pobById
+          win: window
         });
       } while (patchDirty);
     } finally {
@@ -196,56 +189,9 @@ async function init() {
     onPobClear: clearPobBuild
   });
 
-  function showPobItem() {
-    const raw = pobRawById.get(pobItemId);
-    const summary = pobById.get(pobItemId);
-    if (!raw || !summary) return;
-    drawer.showPobItem({ name: [raw.name, raw.typeLine].filter(Boolean).join(' '), summary });
-  }
-
-  async function setPobBuild(build) {
+  function setPobBuild(build) {
     pobBuild = build || null;
-    pobById.clear();
-    pobItemId = null;
     drawer.update({ pobBuild, pobItem: null });
-    repatchPobBadges();
-    if (pobBuild) await comparePobItems([...pobRawById.keys()]);
-  }
-
-  // PoB state only changes the badges, so skip the full row patch (translation, prices, ...).
-  function repatchPobBadges() {
-    for (const row of document.querySelectorAll('.resultset > div.row[data-id]')) {
-      patchPobBadge(document, row, pobById.get(row.getAttribute('data-id')));
-    }
-  }
-
-  async function comparePobItems(ids) {
-    if (!pobBuild) return;
-    const buildId = pobBuild.id;
-    const entries = [];
-    for (const id of ids) {
-      if (pobById.has(id)) continue;
-      const text = tradeItemToPobText(pobRawById.get(id));
-      if (!text) continue;
-      pobById.set(id, { status: 'pending' });
-      entries.push({ id, text });
-    }
-    if (entries.length === 0) return;
-    repatchPobBadges();
-    const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_COMPARE, entries });
-    if (pobBuild?.id !== buildId) return; // the build changed while PoB was computing
-    if (res?.ok && res.buildId !== buildId) {
-      // Another tab switched the build; the storage listener reloads it. Drop these so they recompute.
-      for (const { id } of entries) pobById.delete(id);
-      return;
-    }
-    if (!res?.ok) {
-      for (const { id } of entries) pobById.set(id, { status: 'error', error: res?.error || 'ENGINE_ERROR' });
-    } else {
-      for (const result of res.results) pobById.set(result.id, summarizePobResult(pobBuild.stats, result));
-    }
-    if (entries.some(({ id }) => id === pobItemId)) showPobItem();
-    repatchPobBadges();
   }
 
   async function importPobBuild(code) {
@@ -258,19 +204,12 @@ async function init() {
     drawer.update({ pobBusy: '', pobEditing: false, pobCodeDraft: '', pobConfirmClear: false });
     drawer.notify('已匯入構築');
     // The storage listener may already have applied it.
-    if (pobBuild?.id !== res.build.id) await setPobBuild(res.build);
+    if (pobBuild?.id !== res.build.id) setPobBuild(res.build);
   }
 
   async function clearPobBuild() {
     await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_CLEAR_BUILD });
-    if (pobBuild) await setPobBuild(null);
-  }
-
-  function openPobBadge(badge) {
-    const id = badge.closest?.('.row')?.getAttribute('data-id');
-    if (!id || !pobById.has(id)) return;
-    pobItemId = id;
-    showPobItem();
+    if (pobBuild) setPobBuild(null);
   }
 
   drawer.mount();
@@ -299,18 +238,6 @@ async function init() {
       });
     }
   }
-
-  document.addEventListener('click', (event) => {
-    const badge = event.target?.closest?.('.poe2zh-pob-badge');
-    if (badge) openPobBadge(badge);
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    const badge = event.target?.closest?.('.poe2zh-pob-badge');
-    if (!badge) return;
-    event.preventDefault();
-    openPobBadge(badge);
-  });
 
   // Click on any price equivalent badge cycles target currency
   document.addEventListener('click', async (event) => {
@@ -344,11 +271,9 @@ async function init() {
         const normalized = normalizeFetchedEntry(rawEntry);
         if (normalized?.id) {
           itemsById.set(normalized.id, normalized);
-          pobRawById.set(normalized.id, rawEntry.item);
         }
       }
       await repatchRows();
-      await comparePobItems(payload.items.map((entry) => entry?.id).filter(Boolean));
     } else if (type === BRIDGE_TYPES.URL_CHANGED && payload?.url) {
       await handleUrlChange(payload.url);
     } else if (type === BRIDGE_TYPES.REPLAY_SEARCH_RESPONSE && payload) {
@@ -382,7 +307,7 @@ async function init() {
     if (STORAGE_KEYS.POB_BUILD in changes) {
       const next = changes[STORAGE_KEYS.POB_BUILD].newValue || null;
       // Another tab imported or removed a build; this tab's own change was already applied.
-      if ((next?.id || null) !== (pobBuild?.id || null)) await setPobBuild(next);
+      if ((next?.id || null) !== (pobBuild?.id || null)) setPobBuild(next);
     }
     if (changes[STORAGE_KEYS.DICTIONARY]?.newValue) {
       dictionary = changes[STORAGE_KEYS.DICTIONARY].newValue;
@@ -398,7 +323,7 @@ async function init() {
   let patchScheduled = false;
   let lastUrl = window.location.href;
   const OWN_NODES =
-    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-badge';
+    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select';
   const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
   const observer = new MutationObserver((mutations) => {
     // Ignore our own injected nodes and blanked direct text nodes
@@ -409,7 +334,7 @@ async function init() {
       const targetEl = m.target?.nodeType === 3 ? m.target.parentElement : m.target;
       if (!targetEl) return false;
       if (targetEl.closest?.(OWN_NODES)) return false;
-      // Inserting or removing one of our nodes (e.g. the PoB badge beside the price) is not a page change.
+      // Inserting or removing one of our own nodes is not a page change.
       const changed = m.type === 'childList' ? [...m.addedNodes, ...m.removedNodes] : [];
       if (changed.length && changed.every(isOwnNode)) return false;
       return m.type === 'childList' || m.type === 'characterData';
@@ -460,7 +385,7 @@ async function init() {
   observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
   (async () => {
     const pobState = await pobStatePromise;
-    if (pobState?.ok && pobState.build) await setPobBuild(pobState.build);
+    if (pobState?.ok && pobState.build) setPobBuild(pobState.build);
     else if (pobState && !pobState.ok) drawer.update({ pobError: `PoB 引擎無法啟動：${pobState.error}` });
   })().catch((err) => console.warn('[poe2zh] PoB preload failed', err));
   patchUiLabels(document, tradeRoot, dictionary, settings);

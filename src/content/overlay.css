@@ -226,24 +226,3 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   color: #e2c785;
   font-weight: 400;
 }
-
-/* PoB 試裝差值標籤 */
-.poe2zh-pob-badge {
-  display: inline-flex;
-  gap: 8px;
-  margin: 4px 0 0 8px;
-  padding: 2px 6px;
-  border: 1px solid #3a3a3c;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  cursor: pointer;
-  width: fit-content;
-}
-.poe2zh-pob-badge:hover,
-.poe2zh-pob-badge:focus-visible { border-color: #8b8b86; }
-.poe2zh-pob-up { color: #7fd17f; }
-.poe2zh-pob-down { color: #e07a6a; }
-.poe2zh-pob-flat { color: #9b9b96; }
-.poe2zh-pob-warn { color: #e0b04f; }

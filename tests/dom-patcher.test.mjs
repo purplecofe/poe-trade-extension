@@ -6,14 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { parsePoeNinjaOverview } from '../src/core/currency.js';
 import { extractActiveFilters } from '../src/core/highlighter.js';
 import { normalizeFetchedEntry } from '../src/core/translator.js';
-import { summarizePobResult } from '../src/core/pob-delta.js';
 import {
   applyDisplayClasses,
   extractDomPrice,
   patchAllRows,
   patchInputPlaceholders,
   patchItemRow,
-  patchPobBadge,
   patchUiLabels,
   syncDisplayModeText
 } from '../src/content/dom-patcher.js';
@@ -587,42 +585,4 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
 
   syncDisplayModeText(doc.body, 'en');
   assert.equal(optSearchSpan._textContent, 'Iron ');
-});
-
-test('PoB badge sits after the price, shows best-slot DPS/EHP, updates in place and can be removed', () => {
-  const golden = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/pob-engine-golden.json'), 'utf8'));
-  const warrior = golden.builds['pob-build-warrior.xml'];
-  const summary = summarizePobResult(warrior.base.stats, warrior.items.find((i) => i.id === 'one-hand mace'));
-
-  const doc = createMockDom();
-  const row = buildRowFromItem(doc, fetchItems.result[0]);
-  doc.resultset.appendChild(row);
-  const badges = () => row.querySelectorAll('.poe2zh-pob-badge');
-
-  patchPobBadge(doc, row, { status: 'pending' });
-  assert.equal(badges().length, 1);
-  assert.equal(badges()[0].textContent, 'PoB 計算中…');
-  const priceIndex = row.children.findIndex((c) => c.classList.contains('price'));
-  assert.equal(row.children[priceIndex + 1], badges()[0], 'badge follows the price');
-
-  patchPobBadge(doc, row, summary);
-  patchPobBadge(doc, row, summary);
-  assert.equal(badges().length, 1, 'repatching keeps a single badge');
-  const parts = badges()[0].children.map((c) => [c.textContent, c.className]);
-  assert.deepEqual(parts, [
-    ['DPS \u221239%', 'poe2zh-pob-down'],
-    ['EHP +1.4%', 'poe2zh-pob-up'],
-    ['⚠', 'poe2zh-pob-warn']
-  ]);
-  assert.match(badges()[0].title, /換上主手/);
-  assert.match(badges()[0].title, /1 行詞綴 PoB 無法解析/);
-
-  patchPobBadge(doc, row, { status: 'no-slot', unparsed: [] });
-  assert.equal(badges()[0].textContent, 'PoB：無可用槽位');
-
-  patchPobBadge(doc, row, { status: 'unsupported' });
-  assert.equal(badges().length, 0, 'no badge for items PoB does not know');
-  patchPobBadge(doc, row, { status: 'pending' });
-  patchPobBadge(doc, row, undefined);
-  assert.equal(badges().length, 0);
 });
