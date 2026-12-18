@@ -19,7 +19,7 @@
         }
       ],
       "rates": {
-        "exalted": 0.1
+        "exalted": 0.8889
       },
       "primary": "chaos",
       "secondary": "exalted"
@@ -27,8 +27,8 @@
     "lines": [
       {
         "id": "alch",
-        "primaryValue": 20,
-        "volumePrimaryValue": 10,
+        "primaryValue": 2.25,
+        "volumePrimaryValue": 1.12,
         "maxVolumeCurrency": "exalted",
         "maxVolumeRate": 0.5,
         "sparkline": {
@@ -46,84 +46,65 @@
       },
       {
         "id": "exalted",
-        "primaryValue": 10,
-        "volumePrimaryValue": 1.67,
+        "primaryValue": 1.12,
+        "volumePrimaryValue": 3,
         "maxVolumeCurrency": "chaos",
-        "maxVolumeRate": 0.1,
+        "maxVolumeRate": 0.8889,
         "sparkline": {
-          "totalChange": 900,
+          "totalChange": 12.5,
           "data": [
             null,
             0,
             null,
-            -54.7,
+            -76.1,
             0,
-            -33.33,
-            900
+            -46.03,
+            12.5
           ]
         }
       },
       {
         "id": "artificers",
-        "primaryValue": 15,
-        "volumePrimaryValue": 10,
+        "primaryValue": 0.9,
+        "volumePrimaryValue": 0.75,
         "maxVolumeCurrency": "exalted",
-        "maxVolumeRate": 0.6667,
+        "maxVolumeRate": 1.25,
         "sparkline": {
-          "totalChange": 200,
+          "totalChange": 60,
           "data": [
             null,
             null,
             null,
             0,
-            150,
-            16.67,
-            200
+            102.6,
+            60,
+            60
           ]
         }
       },
       {
         "id": "chaos",
         "primaryValue": 1,
-        "volumePrimaryValue": 1.67,
+        "volumePrimaryValue": 3,
         "maxVolumeCurrency": "exalted",
-        "maxVolumeRate": 10,
+        "maxVolumeRate": 1.12,
         "sparkline": {
-          "totalChange": -90,
+          "totalChange": -11.11,
           "data": [
             null,
             0,
             null,
-            306.7,
+            335,
             0,
-            100,
-            -90
-          ]
-        }
-      },
-      {
-        "id": "aug",
-        "primaryValue": 0.4,
-        "volumePrimaryValue": 1.67,
-        "maxVolumeCurrency": "exalted",
-        "maxVolumeRate": 25,
-        "sparkline": {
-          "totalChange": -40,
-          "data": [
-            null,
-            null,
-            null,
-            0,
-            -62.5,
-            -47.5,
-            -40
+            105,
+            -11.11
           ]
         }
       },
       {
         "id": "lesser-jewellers-orb",
-        "primaryValue": 5,
-        "volumePrimaryValue": 6.67,
+        "primaryValue": 0.5625,
+        "volumePrimaryValue": 0.1875,
         "maxVolumeCurrency": "exalted",
         "maxVolumeRate": 2,
         "sparkline": {
@@ -134,15 +115,15 @@
             null,
             null,
             0,
-            -33.33,
+            -9.56,
             -50
           ]
         }
       },
       {
         "id": "regal",
-        "primaryValue": 5,
-        "volumePrimaryValue": 3.33,
+        "primaryValue": 0.5625,
+        "volumePrimaryValue": 0.1875,
         "maxVolumeCurrency": "exalted",
         "maxVolumeRate": 2,
         "sparkline": {
@@ -152,47 +133,47 @@
             null,
             null,
             0,
-            -17.5,
-            -40.61,
+            -4,
+            -40.91,
             -25
           ]
         }
       },
       {
         "id": "greater-jewellers-orb",
-        "primaryValue": 60,
-        "volumePrimaryValue": 10,
+        "primaryValue": 6.75,
+        "volumePrimaryValue": 1.13,
         "maxVolumeCurrency": "exalted",
         "maxVolumeRate": 0.1667,
         "sparkline": {
-          "totalChange": 50,
+          "totalChange": 63.64,
           "data": [
             null,
             null,
             null,
             0,
-            25,
-            -3.12,
-            50
+            29.55,
+            13.64,
+            63.64
           ]
         }
       },
       {
         "id": "whetstone",
-        "primaryValue": 4,
-        "volumePrimaryValue": 13.33,
+        "primaryValue": 0.5625,
+        "volumePrimaryValue": 0.9375,
         "maxVolumeCurrency": "exalted",
-        "maxVolumeRate": 2.5,
+        "maxVolumeRate": 2,
         "sparkline": {
-          "totalChange": -25.88,
+          "totalChange": -26.67,
           "data": [
             null,
             null,
             null,
             null,
-            null,
             0,
-            -25.88
+            -16.83,
+            -26.67
           ]
         }
       }
@@ -225,13 +206,6 @@
         "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyrerollrare.webp",
         "category": "Currency",
         "detailsId": "chaos-orb"
-      },
-      {
-        "id": "aug",
-        "name": "Orb of Augmentation",
-        "image": "https://assets.poe.ninja/poe2/items/stackablecurrency/currencyaddmodtomagic.webp",
-        "category": "Currency",
-        "detailsId": "orb-of-augmentation"
       },
       {
         "id": "lesser-jewellers-orb",

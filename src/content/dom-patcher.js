@@ -1,6 +1,13 @@
 import { formatEquivalentPrice } from '../core/currency.js';
 import { matchModToFilters } from '../core/highlighter.js';
 import {
+  formatTierOptionLabel,
+  getTierFilterUpdate,
+  getTiersByStatId,
+  lookupStatTiers,
+  resolveCategoryId
+} from '../core/tiers.js';
+import {
   formatPlaceholder,
   normalizeMod,
   translateItemName,
@@ -30,6 +37,8 @@ const NON_SOURCE_CLASSES = [
   'poe2zh-item-zh',
   'poe2zh-add-zh',
   'poe2zh-req-zh',
+  'poe2zh-tier-wrap',
+  'poe2zh-tier-select',
   'filter-tip'
 ];
 const NON_PRICE_CLASSES = ['price-label', 'currency-text', 'poe2zh-price-eq', 'poe2zh-ui-zh'];
@@ -283,7 +292,7 @@ function patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict) {
       if (translated.matched) {
         modEl.setAttribute('data-poe2zh-translated', '1');
         modEl.setAttribute('data-poe2zh-has-s-lc', '1');
-        const zhSpan = ensureChildSpan(doc, modEl, 'poe2zh-mod-zh', fieldSpan.nextSibling);
+        const zhSpan = ensureChildSpan(doc, modEl, 'poe2zh-mod-zh');
         zhSpan.textContent = translated.tw;
       }
       modEl.setAttribute('data-poe2zh-mod-done', '1');
@@ -684,6 +693,244 @@ export function patchInputPlaceholders(rootEl, dict, settings) {
       input.placeholder = nextPh;
     }
   }
+}
+
+function readOriginalLabel(el) {
+  if (!el) return '';
+  return (el.getAttribute?.('data-poe2zh-ui-src') || extractOwnTextWithoutInjected(el)).trim();
+}
+
+function findRangeInputs(filterEl) {
+  let minInput = null;
+  let maxInput = null;
+  for (const input of filterEl.querySelectorAll('input')) {
+    const ph = (input.getAttribute?.('data-poe2zh-orig-ph') || input.getAttribute?.('placeholder') || input.placeholder || '')
+      .trim()
+      .toLowerCase();
+    if (ph === 'min' && !minInput) minInput = input;
+    else if (ph === 'max' && !maxInput) maxInput = input;
+  }
+  return { minInput, maxInput };
+}
+
+function extractStatFilterText(filterEl) {
+  const titleEl = filterEl.querySelector('.filter-title');
+  if (!titleEl) return null;
+
+  const mutateEl = titleEl.querySelector('.mutate-type');
+  if (mutateEl) {
+    const mutateType = readOriginalLabel(mutateEl).toLowerCase();
+    if (mutateType && mutateType !== 'explicit') return null;
+  }
+
+  const optDivSrc = titleEl.getAttribute?.('data-poe2zh-optdiv-src');
+  if (optDivSrc) return optDivSrc.trim();
+
+  const spanChildren = Array.from(titleEl.children || []).filter(isSourceSpan);
+  if (spanChildren.length > 0) {
+    return spanChildren.map(readOriginalLabel).filter(Boolean).join(' ');
+  }
+
+  if (!mutateEl) return readOriginalLabel(titleEl);
+  // Title without <span> wrapper but containing <i class="mutate-type">: read non-mutate children/text.
+  const direct = titleEl.getAttribute?.('data-poe2zh-ui-src');
+  if (direct) return direct.trim();
+  if (titleEl.childNodes?.length > 0) {
+    let out = '';
+    for (const node of titleEl.childNodes) {
+      if (node.nodeType === 3) out += readTextNode(node);
+      else if (node.nodeType === 1 && !node.classList?.contains('mutate-type') && !hasAnyClass(node, NON_SOURCE_CLASSES)) {
+        out += extractOwnTextWithoutInjected(node);
+      }
+    }
+    return out.trim();
+  }
+  return getLogicalDirectText(titleEl).trim();
+}
+
+export function detectSelectedCategory(rootEl, dict) {
+  if (!rootEl || !dict?.tiers) return null;
+  for (const filterEl of rootEl.querySelectorAll('.filter')) {
+    const titleEl = filterEl.querySelector('.filter-title');
+    if (readOriginalLabel(titleEl) !== 'Item Category') continue;
+    const singleEl = filterEl.querySelector('.multiselect__single');
+    if (!singleEl) return null;
+    return resolveCategoryId(readOriginalLabel(singleEl), dict);
+  }
+  return null;
+}
+
+function nodeContains(container, target) {
+  if (!container || !target) return false;
+  if (typeof container.contains === 'function') return container.contains(target);
+  let cur = target;
+  while (cur) {
+    if (cur === container) return true;
+    cur = cur.parentNode || null;
+  }
+  return false;
+}
+
+function findMinSlot(filterEl, minInput, maxInput) {
+  let slot = minInput;
+  while (
+    slot?.parentNode &&
+    slot.parentNode !== filterEl &&
+    !(maxInput && nodeContains(slot.parentNode, maxInput)) &&
+    !slot.parentNode.querySelector?.('.filter-title')
+  ) {
+    slot = slot.parentNode;
+  }
+  return slot;
+}
+
+function removeTierControl(filterEl) {
+  for (const el of filterEl.querySelectorAll('.poe2zh-tier-wrap, .poe2zh-tier-select')) {
+    el.remove();
+  }
+  for (const slot of filterEl.querySelectorAll('.poe2zh-tier-inline-slot')) {
+    slot.classList?.remove('poe2zh-tier-inline-slot');
+  }
+}
+
+function clearTierSelects(rootEl) {
+  for (const el of rootEl.querySelectorAll('.poe2zh-tier-wrap, .poe2zh-tier-select')) {
+    el.remove();
+  }
+  for (const slot of rootEl.querySelectorAll('.poe2zh-tier-inline-slot')) {
+    slot.classList?.remove('poe2zh-tier-inline-slot');
+  }
+}
+
+export function patchStatFilterTiers(doc, rootEl, dict) {
+  if (!doc || !rootEl) return;
+  const categoryId = detectSelectedCategory(rootEl, dict);
+  if (!categoryId) {
+    clearTierSelects(rootEl);
+    return;
+  }
+
+  const getComputedDisplay = (el) => {
+    try {
+      return el ? doc.defaultView?.getComputedStyle?.(el)?.display || '' : '';
+    } catch {
+      return '';
+    }
+  };
+
+  for (const filterEl of rootEl.querySelectorAll('.filter')) {
+    const existingWrap = filterEl.querySelector('.poe2zh-tier-wrap');
+    const existingSelect =
+      existingWrap?.querySelector('.poe2zh-tier-select') ||
+      filterEl.querySelector('.poe2zh-tier-select');
+    const { minInput, maxInput } = findRangeInputs(filterEl);
+    if (!minInput) {
+      removeTierControl(filterEl);
+      continue;
+    }
+
+    const statText = extractStatFilterText(filterEl);
+    const match = statText ? lookupStatTiers(statText, categoryId, dict) : null;
+    if (!match) {
+      removeTierControl(filterEl);
+      continue;
+    }
+
+    const key = `${match.statId}|${categoryId}`;
+    const wrap = existingWrap || doc.createElement('span');
+    if (!existingWrap) {
+      wrap.className = 'poe2zh-tier-wrap';
+    }
+    const select = existingSelect || doc.createElement('select');
+    if (!existingSelect) {
+      select.className = 'poe2zh-tier-select';
+      select.setAttribute('aria-label', '詞綴階級');
+      select.title = '快速選擇詞綴階級並帶入最低數值';
+    }
+    if (select.parentNode !== wrap) {
+      wrap.appendChild(select);
+    }
+
+    if (select.getAttribute('data-poe2zh-tier-key') !== key) {
+      select.setAttribute('data-poe2zh-tier-key', key);
+      select.setAttribute('data-poe2zh-tier-stat', match.statId);
+      select.setAttribute('data-poe2zh-tier-cat', categoryId);
+      select.textContent = '';
+
+      const placeholderOpt = doc.createElement('option');
+      placeholderOpt.value = '';
+      placeholderOpt.textContent = '階級';
+      select.appendChild(placeholderOpt);
+
+      const gens = new Set(match.tiers.map((t) => t.gen));
+      const hasBothGen = gens.size > 1;
+      for (let i = 0; i < match.tiers.length; i++) {
+        const opt = doc.createElement('option');
+        opt.value = String(i);
+        opt.textContent = formatTierOptionLabel(match.tiers[i], hasBothGen);
+        select.appendChild(opt);
+      }
+      select.value = '';
+    }
+
+    const minSlot = findMinSlot(filterEl, minInput, maxInput);
+    const parentDisplay = getComputedDisplay(minSlot?.parentNode);
+    if (parentDisplay.includes('grid')) {
+      minSlot.classList?.add('poe2zh-tier-inline-slot');
+      wrap.classList?.remove('poe2zh-tier-cell');
+      if (
+        minInput.parentNode &&
+        (wrap.parentNode !== minInput.parentNode || wrap.nextSibling !== minInput)
+      ) {
+        minInput.parentNode.insertBefore(wrap, minInput);
+      }
+    } else {
+      minSlot?.classList?.remove('poe2zh-tier-inline-slot');
+      if (parentDisplay.includes('table')) wrap.classList?.add('poe2zh-tier-cell');
+      else wrap.classList?.remove('poe2zh-tier-cell');
+      if (
+        minSlot?.parentNode &&
+        (wrap.parentNode !== minSlot.parentNode || wrap.nextSibling !== minSlot)
+      ) {
+        minSlot.parentNode.insertBefore(wrap, minSlot);
+      }
+    }
+  }
+}
+
+export function applyTierSelectChange(selectEl, dict) {
+  if (!selectEl || !dict?.tiers) return false;
+  const filterEl = selectEl.closest?.('.filter');
+  if (!filterEl) return false;
+
+  const statId = selectEl.getAttribute('data-poe2zh-tier-stat');
+  const catId = selectEl.getAttribute('data-poe2zh-tier-cat');
+  const tiers = getTiersByStatId(statId, catId, dict);
+  if (!tiers || tiers.length === 0) return false;
+
+  const rawIdx = selectEl.value;
+  const idx = rawIdx === '' ? -1 : Number(rawIdx);
+  const chosenTier = idx >= 0 && idx < tiers.length ? tiers[idx] : null;
+  const update = getTierFilterUpdate(chosenTier, tiers[0]);
+
+  const { minInput, maxInput } = findRangeInputs(filterEl);
+  const targetInput = update.field === 'max' ? maxInput : minInput;
+  if (!targetInput) return false;
+
+  const setter =
+    typeof HTMLInputElement !== 'undefined'
+      ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      : null;
+  if (setter && typeof HTMLInputElement !== 'undefined' && targetInput instanceof HTMLInputElement) {
+    setter.call(targetInput, update.value);
+    targetInput.dispatchEvent(new InputEvent('input', { bubbles: true, data: update.value }));
+    targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+  } else {
+    targetInput.value = update.value;
+    targetInput.dispatchEvent?.({ type: 'input', bubbles: true });
+    targetInput.dispatchEvent?.({ type: 'change', bubbles: true });
+  }
+  return true;
 }
 
 export async function patchAllRows({

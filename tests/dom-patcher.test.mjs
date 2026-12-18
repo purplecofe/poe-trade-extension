@@ -362,12 +362,13 @@ test('patchItemRow supports real PoE2 BEM .item-mod + data-field + .lc.l/.lc.r a
   patchItemRow(doc, row, null, filters, null, { displayMode: 'zh' }, dict);
   patchUiLabels(doc, doc.body, dict);
 
-  // Real BEM mod translates without itemsById and preserves .lc.l and .lc.r
+  // Real BEM mod translates without itemsById and keeps .lc.l/.lc.r directly after .s.lc so static top stays aligned
   assert.equal(modDiv.getAttribute('data-poe2zh-has-s-lc'), '1');
   assert.equal(modDiv.getAttribute('data-poe2zh-hit'), '1');
   assert.equal(modDiv.querySelector('.poe2zh-mod-zh').textContent, '+65最大生命');
-  assert.equal(modDiv.children[1].className, 'poe2zh-mod-zh');
-  assert.equal(modDiv.children[2].textContent, 'P2 [60—79]');
+  assert.equal(modDiv.children[1].textContent, 'P2 [60—79]');
+  assert.equal(modDiv.children[2].textContent, 'Stout (≥33)');
+  assert.equal(modDiv.children[3].className, 'poe2zh-mod-zh');
   assert.equal(headerLine.querySelector('.poe2zh-item-zh').textContent, dict.items['Prismatic Ring']);
   // zh and bilingual modes blank headerLine EN text (Chinese-only); en restores original
   assert.equal(headerLine._textContent, '');

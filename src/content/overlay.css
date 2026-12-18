@@ -167,3 +167,49 @@ html.poe2zh-hl-on .poe2zh-weight-badge {
 html.poe2zh-fx-on .poe2zh-price-eq {
   display: inline-block;
 }
+
+/* 詞綴階級快速選單 */
+.poe2zh-tier-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.poe2zh-tier-wrap.poe2zh-tier-cell {
+  display: table-cell;
+  width: 1%;
+  white-space: nowrap;
+  vertical-align: middle;
+  padding-right: 4px;
+  margin-right: 0;
+}
+
+.poe2zh-tier-inline-slot {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.poe2zh-tier-select {
+  background: #14171f;
+  color: #e2c785;
+  border: 1px solid #4c4331;
+  border-radius: 2px;
+  font-size: 11px;
+  height: 30px;
+  line-height: 28px;
+  padding: 0 4px;
+  margin-right: 0;
+  max-width: 118px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.poe2zh-tier-select:focus {
+  outline: none;
+  border-color: #c8963e;
+}

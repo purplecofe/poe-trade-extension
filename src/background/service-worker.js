@@ -39,7 +39,8 @@ function mergeBundledDictionary(cached, bundled) {
     stats: { ...bundled.stats, ...(cached?.stats || {}) },
     static: { ...bundled.static, ...(cached?.static || {}) },
     items: { ...bundled.items, ...(cached?.items || {}) },
-    ui: { ...(cached?.ui || {}), ...bundled.ui }
+    ui: { ...(cached?.ui || {}), ...bundled.ui },
+    tiers: bundled.tiers
   };
 }
 
@@ -207,7 +208,8 @@ async function refreshDictionary() {
     version: new Date().toISOString().slice(0, 10),
     stats,
     static: staticMap,
-    ui: { ...(baseDict.ui || {}), ...(bundled.ui || {}), ...filterUiPairs, ...UI_LABEL_OVERRIDES }
+    ui: { ...(baseDict.ui || {}), ...(bundled.ui || {}), ...filterUiPairs, ...UI_LABEL_OVERRIDES },
+    tiers: bundled.tiers
   };
 
   await chrome.storage.local.set({ [STORAGE_KEYS.DICTIONARY]: updated });

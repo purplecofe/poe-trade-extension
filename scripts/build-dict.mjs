@@ -8,6 +8,7 @@ import {
   extractFilterUiPairs,
   flattenTradeEntries
 } from '../src/core/filters-dict.js';
+import { buildTiersData } from '../src/core/tiers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'src', 'data');
@@ -303,7 +304,11 @@ async function main() {
     leaguesRaw,
     twLeaguesRaw,
     ee2TwStatsText,
-    ggpk2Raw
+    ggpk2Raw,
+    modsRaw,
+    modsByBaseRaw,
+    baseItemsRaw,
+    ee2EnStatsText
   ] = await Promise.all([
     fetchJson('https://www.pathofexile.com/api/trade2/data/stats'),
     fetchJson('https://pathofexile.tw/api/trade2/data/stats'),
@@ -319,7 +324,13 @@ async function main() {
     tryFetchText(
       'https://raw.githubusercontent.com/Hsiung-Shao/Exiled-Exchange-2-zh-TW/master/renderer/public/data/cmn-Hant/stats.ndjson'
     ),
-    tryFetchJson('https://raw.githubusercontent.com/Hsiung-Shao/poe-market-zh/main/data/ggpk2.json')
+    tryFetchJson('https://raw.githubusercontent.com/Hsiung-Shao/poe-market-zh/main/data/ggpk2.json'),
+    fetchJson('https://repoe-fork.github.io/poe2/mods.min.json'),
+    fetchJson('https://repoe-fork.github.io/poe2/mods_by_base.min.json'),
+    fetchJson('https://repoe-fork.github.io/poe2/base_items.min.json'),
+    fetchText(
+      'https://raw.githubusercontent.com/Kvan7/Exiled-Exchange-2/master/renderer/public/data/en/stats.ndjson'
+    )
   ]);
 
   const enStats = flattenTradeEntries(enStatsRaw.result);
@@ -355,15 +366,24 @@ async function main() {
   }
 
   const filterUiPairs = extractFilterUiPairs(enFiltersRaw, twFiltersRaw);
+  const tiers = buildTiersData({
+    mods: modsRaw,
+    modsByBase: modsByBaseRaw,
+    baseItems: baseItemsRaw,
+    ee2StatsText: ee2EnStatsText,
+    enStatsRaw,
+    enFiltersRaw
+  });
   const nowIso = new Date().toISOString();
   const dictionary = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     bundledBuildId: nowIso,
     version: nowIso.slice(0, 10),
     stats,
     static: staticMap,
     items,
-    ui: { ...UI_DICTIONARY, ...filterUiPairs, ...leagueUiPairs, ...UI_LABEL_OVERRIDES }
+    ui: { ...UI_DICTIONARY, ...filterUiPairs, ...leagueUiPairs, ...UI_LABEL_OVERRIDES },
+    tiers
   };
 
   const dictOutPath = path.join(DATA_DIR, 'dictionary.json');
@@ -372,7 +392,7 @@ async function main() {
 
   const coveragePct = ((Object.keys(stats).length / enStats.size) * 100).toFixed(2);
   console.log(
-    `Dictionary written to ${dictOutPath}: stats=${Object.keys(stats).length}/${enStats.size} (${coveragePct}%), static=${Object.keys(staticMap).length}/${enStatic.size}, items=${Object.keys(items).length}, ui=${Object.keys(dictionary.ui).length}, size=${Buffer.byteLength(dictJson).toLocaleString()} bytes`
+    `Dictionary written to ${dictOutPath}: stats=${Object.keys(stats).length}/${enStats.size} (${coveragePct}%), static=${Object.keys(staticMap).length}/${enStatic.size}, items=${Object.keys(items).length}, ui=${Object.keys(dictionary.ui).length}, tiers=${Object.keys(tiers.stats).length} (${tiers.profiles.length} profiles), size=${Buffer.byteLength(dictJson).toLocaleString()} bytes`
   );
 
   // Capture live fixtures for offline tests

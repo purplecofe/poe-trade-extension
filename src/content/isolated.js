@@ -12,8 +12,10 @@ import { buildBilingualSearchPayload, normalizeFetchedEntry } from '../core/tran
 import { summarizeQueryTitle } from '../core/bookmarks-history.js';
 import {
   applyDisplayClasses,
+  applyTierSelectChange,
   patchAllRows,
   patchInputPlaceholders,
+  patchStatFilterTiers,
   patchUiLabels,
   syncDisplayModeText
 } from './dom-patcher.js';
@@ -277,6 +279,7 @@ async function init() {
       syncSearchIndexToMainWorld(dictionary);
       patchUiLabels(document, tradeRoot, dictionary, settings);
       patchInputPlaceholders(tradeRoot, dictionary, settings);
+      patchStatFilterTiers(document, tradeRoot, dictionary);
       drawer.update({ dictionary });
     }
   });
@@ -294,7 +297,7 @@ async function init() {
       if (!targetEl) return false;
       if (
         targetEl.closest?.(
-          '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge'
+          '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select'
         )
       ) {
         return false;
@@ -317,6 +320,7 @@ async function init() {
         }
         patchUiLabels(document, tradeRoot, dictionary, settings);
         patchInputPlaceholders(tradeRoot, dictionary, settings);
+        patchStatFilterTiers(document, tradeRoot, dictionary);
         await repatchRows();
       } catch (err) {
         if (/Extension context invalidated/i.test(err?.message || '')) {
@@ -328,9 +332,25 @@ async function init() {
     });
   });
 
+  tradeRoot.addEventListener('change', (event) => {
+    const sel = event.target;
+    if (sel?.classList?.contains('poe2zh-tier-select')) {
+      applyTierSelectChange(sel, dictionary);
+    }
+  });
+
+  // Reset stale tier dropdown when user manually types into min/max inputs
+  tradeRoot.addEventListener('input', (event) => {
+    if (!event.isTrusted || event.target?.tagName !== 'INPUT') return;
+    const filterEl = event.target.closest?.('.filter');
+    const sel = filterEl?.querySelector?.('.poe2zh-tier-select');
+    if (sel && sel.value !== '') sel.value = '';
+  });
+
   observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
   patchUiLabels(document, tradeRoot, dictionary, settings);
   patchInputPlaceholders(tradeRoot, dictionary, settings);
+  patchStatFilterTiers(document, tradeRoot, dictionary);
   syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
   await handleUrlChange(window.location.href);
   await refreshRates(currentLeague);
