@@ -125,7 +125,15 @@ function createMockDom() {
           this.parentNode?.classList?.contains('filter-title-clickable')
         );
       }
-      if (sel === '.results h3' || sel === '#trade h3') {
+      if (sel === 'li[class^="menu-"] a > span') {
+        return (
+          this.tagName === 'SPAN' &&
+          this.parentNode?.tagName === 'A' &&
+          this.parentNode?.parentNode?.tagName === 'LI' &&
+          (this.parentNode.parentNode.className || '').startsWith('menu-')
+        );
+      }
+      if (sel === '.results h3' || sel === '#trade h3' || sel === 'main.trade__main h3') {
         return this.tagName === 'H3';
       }
       if (/^(?:\.[a-zA-Z0-9_-]+)*(?:\[[a-zA-Z0-9_-]+="[^"]*"\])+$/.test(sel)) {
@@ -739,4 +747,32 @@ test('patchItemRow injects + / - quick-filter buttons for mods with statId, omit
 
   patchUiLabels(doc, row, dict, settings);
   assert.equal(normalSpan.textContent, '10% increased Movement Speed');
+});
+
+test('patchUiLabels translates main.trade__main h3 result counts and teleported .trade__navigation tabs', () => {
+  const doc = createMockDom();
+  const main = doc.createElement('main');
+  main.className = 'trade__main';
+  const heading = doc.createElement('h3');
+  heading.textContent = 'Showing 10 results (42 matched)';
+  main.appendChild(heading);
+
+  const nav = doc.createElement('div');
+  nav.className = 'trade__navigation';
+  const li = doc.createElement('li');
+  li.className = 'menu-search';
+  const link = doc.createElement('a');
+  const labelSpan = doc.createElement('span');
+  labelSpan.textContent = 'Search Listed Items';
+  link.appendChild(labelSpan);
+  li.appendChild(link);
+  nav.appendChild(li);
+
+  const settings = { displayMode: 'zh', highlightEnabled: true, currencyEnabled: false };
+  patchUiLabels(doc, main, dict, settings);
+  patchUiLabels(doc, nav, dict, settings);
+
+  assert.equal(heading.querySelector('.poe2zh-ui-zh')?.textContent, '顯示 10 筆結果（共符合 42 筆）');
+  assert.equal(labelSpan.getAttribute('data-poe2zh-ui-matched'), '1');
+  assert.equal(labelSpan.querySelector('.poe2zh-ui-zh')?.textContent, dict.ui['Search Listed Items']);
 });

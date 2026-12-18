@@ -21,7 +21,7 @@ html.poe2zh-mode-zh .poe2zh-mod-zh {
   margin-left: 0;
 }
 
-html.poe2zh-mode-zh #trade .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
+html.poe2zh-mode-zh :is(#trade, main.trade__main) .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
 html.poe2zh-mode-zh .item-popup__header-line[data-poe2zh-item-translated="1"] > .poe2zh-item-zh,
 html.poe2zh-mode-zh .itemName[data-poe2zh-item-translated="1"] > .poe2zh-item-zh {
   display: inline !important;
@@ -61,7 +61,7 @@ html.poe2zh-mode-zh [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > :is(
   display: none !important;
 }
 
-html.poe2zh-mode-zh #trade [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh,
+html.poe2zh-mode-zh :is(#trade, main.trade__main) [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh,
 html.poe2zh-mode-zh [data-poe2zh-ui-pure="1"][data-poe2zh-ui-matched="1"] > .poe2zh-ui-zh {
   display: inline !important;
   font-size: inherit;
@@ -89,7 +89,7 @@ html.poe2zh-mode-zh [data-poe2zh-optdiv-matched="1"] > .poe2zh-ui-zh {
   line-height: inherit;
 }
 
-html.poe2zh-mode-zh #trade .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh,
+html.poe2zh-mode-zh :is(#trade, main.trade__main) .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh,
 html.poe2zh-mode-zh .itemPopupAdditional > span[data-poe2zh-add-matched="1"] > .poe2zh-add-zh {
   display: inline !important;
   color: inherit;
@@ -210,7 +210,7 @@ html.poe2zh-fx-on .poe2zh-price-eq {
 }
 
 /* PoB 比較按鈕：接在市集自己的列按鈕（.refresh／.copy／.searchBy）右邊，跟它們一樣以 .row 定位、底部對齊 */
-#trade .results .row .poe2zh-pob-compare {
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare {
   position: absolute;
   bottom: 8px;
   left: 46px;
@@ -232,14 +232,14 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   cursor: pointer;
 }
 /* 市集用 v-show（行內 display:none）隱藏 .copy／.searchBy；按鈕跟著補位 */
-#trade .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-pob-compare { left: 84px; }
-#trade .results .row .searchBy[style*="none"] + .poe2zh-pob-compare { left: 8px; }
-#trade .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-pob-compare { left: 46px; }
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-pob-compare { left: 84px; }
+:is(#trade, main.trade__main) .results .row .searchBy[style*="none"] + .poe2zh-pob-compare { left: 8px; }
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-pob-compare { left: 46px; }
 /* 未比較時跟市集按鈕一樣只在 hover 時出現；計算中與有結果時常駐 */
-#trade .results .row:hover .poe2zh-pob-compare,
-#trade .results .row .poe2zh-pob-compare:not([data-state="idle"], [data-state="no-build"]) { display: inline-flex; }
+:is(#trade, main.trade__main) .results .row:hover .poe2zh-pob-compare,
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare:not([data-state="idle"], [data-state="no-build"]) { display: inline-flex; }
 /* 結果疊成兩行，寬度約減半，少蓋到右邊的物品文字 */
-#trade .results .row .poe2zh-pob-compare[data-state="ok"] {
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare[data-state="ok"] {
   display: inline-grid;
   grid-auto-flow: column;
   grid-template-rows: auto auto;
@@ -248,10 +248,10 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   padding: 0 6px;
   font-size: 11px;
 }
-#trade .results .row .poe2zh-pob-compare .poe2zh-pob-warn { grid-row: span 2; align-self: center; }
-#trade .results .row .poe2zh-pob-compare:hover { border-color: #c8963e; }
-#trade .results .row .poe2zh-pob-compare[data-state="no-build"] { opacity: 0.5; }
-#trade .results .row .poe2zh-pob-compare[data-state="pending"] { color: #9b9b96; cursor: progress; }
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare .poe2zh-pob-warn { grid-row: span 2; align-self: center; }
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare:hover { border-color: #c8963e; }
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare[data-state="no-build"] { opacity: 0.5; }
+:is(#trade, main.trade__main) .results .row .poe2zh-pob-compare[data-state="pending"] { color: #9b9b96; cursor: progress; }
 .poe2zh-pob-up { color: #7fd17f; }
 .poe2zh-pob-down { color: #e07a6a; }
 .poe2zh-pob-flat { color: #9b9b96; }

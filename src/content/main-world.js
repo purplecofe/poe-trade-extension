@@ -2,16 +2,18 @@ import {
   BRIDGE_TYPES,
   POE2ZH_BRIDGE_SOURCE,
   POE2ZH_ISOLATED_SOURCE,
-  getRealmPrefix,
   isValidBridgeMessage,
   shouldBlockImeEnter,
   transformStatFuzzyInput
 } from '../core/protocol.js';
+import {
+  buildTradeApiSearchUrl,
+  isTradeApiFetch,
+  matchTradeApiSearch
+} from '../core/trade-site.js';
 import { filterBilingualOptions } from '../core/translator.js';
 import { applyQuickFilter } from '../core/quick-filter.js';
 
-const SEARCH_PATH_RE = /\/api\/trade2\/search\/(?:poe2\/)?([^/?#]+)/i;
-const FETCH_PATH_RE = /\/api\/trade2\/fetch\//;
 const MAX_PENDING_CAPTURES = 50;
 let bridgeReady = false;
 const pendingCaptures = [];
@@ -90,13 +92,15 @@ function walkVueComponents(visitor, maxNodes = 50000) {
     }
   };
 
+  for (const root of getVueMountRoots()) {
+    if (root.__vue_app__?._container?._vnode) {
+      visitVnode(root.__vue_app__._container._vnode);
+    }
+    if (root._vnode) {
+      visitVnode(root._vnode);
+    }
+  }
   const tradeEl = document.getElementById('trade');
-  if (tradeEl?.__vue_app__?._container?._vnode) {
-    visitVnode(tradeEl.__vue_app__._container._vnode);
-  }
-  for (const el of document.querySelectorAll('[data-v-app]')) {
-    if (el?._vnode) visitVnode(el._vnode);
-  }
   if (isVueInstance(window.app)) visitVue2(window.app);
   if (isVueInstance(tradeEl?.__vue__)) visitVue2(tradeEl.__vue__);
 }
@@ -133,15 +137,28 @@ function isStatStore(s) {
   );
 }
 
-function findVuexStore() {
-  const tradeEl = document.getElementById('trade');
-  const candidates = [
-    tradeEl?.__vue_app__?.config?.globalProperties?.$store,
-    tradeEl?.__vue_app__?._container?._vnode?.component?.proxy?.$store
-  ];
-  for (const el of document.querySelectorAll('[data-v-app]')) {
-    candidates.push(el?._vnode?.component?.proxy?.$store);
+function getVueMountRoots() {
+  const roots = [];
+  const seenRoots = new Set();
+  for (const el of [document.getElementById('trade'), ...document.querySelectorAll('[data-v-app]')]) {
+    if (el && !seenRoots.has(el)) {
+      seenRoots.add(el);
+      roots.push(el);
+    }
   }
+  return roots;
+}
+
+function findVuexStore() {
+  const candidates = [];
+  for (const root of getVueMountRoots()) {
+    candidates.push(
+      root.__vue_app__?.config?.globalProperties?.$store,
+      root.__vue_app__?._container?._vnode?.component?.proxy?.$store,
+      root._vnode?.component?.proxy?.$store
+    );
+  }
+  const tradeEl = document.getElementById('trade');
   candidates.push(window.app?.$store, tradeEl?.__vue__?.$store);
 
   for (const s of candidates) {
@@ -151,10 +168,17 @@ function findVuexStore() {
 }
 
 async function waitVueNextTick() {
-  const tradeEl = document.getElementById('trade');
-  const vm =
-    tradeEl?.__vue_app__?._container?._vnode?.component?.proxy ||
-    tradeEl?.__vue__;
+  let vm = null;
+  for (const root of getVueMountRoots()) {
+    const candidate =
+      root.__vue_app__?._container?._vnode?.component?.proxy ||
+      root._vnode?.component?.proxy ||
+      root.__vue__;
+    if (typeof candidate?.$nextTick === 'function') {
+      vm = candidate;
+      break;
+    }
+  }
   if (typeof vm?.$nextTick === 'function') {
     await new Promise((resolve) => vm.$nextTick(resolve));
     return;
@@ -246,12 +270,11 @@ function safeJsonParse(text) {
 }
 
 function handleCapturedSearch(url, requestBodyText, responseJson) {
-  const match = SEARCH_PATH_RE.exec(url);
+  const match = matchTradeApiSearch(url);
   if (!match || !responseJson || !responseJson.id) return;
-  const league = decodeURIComponent(match[1]);
   const payload = safeJsonParse(requestBodyText);
   emitCapture(BRIDGE_TYPES.SEARCH_CAPTURED, {
-    league,
+    league: match.league,
     queryId: responseJson.id,
     total: typeof responseJson.total === 'number' ? responseJson.total : null,
     payload
@@ -259,7 +282,7 @@ function handleCapturedSearch(url, requestBodyText, responseJson) {
 }
 
 function handleCapturedFetch(url, responseJson) {
-  if (!FETCH_PATH_RE.test(url) || !responseJson || !Array.isArray(responseJson.result)) return;
+  if (!isTradeApiFetch(url) || !responseJson || !Array.isArray(responseJson.result)) return;
   emitCapture(BRIDGE_TYPES.ITEMS_CAPTURED, {
     items: responseJson.result
   });
@@ -288,19 +311,21 @@ window.fetch = async function wrappedFetch(input, init) {
   const method = (init?.method || (typeof input === 'object' && input?.method) || 'GET').toUpperCase();
 
   let requestBodyText = null;
-  if (method === 'POST' && SEARCH_PATH_RE.test(url) && typeof init?.body === 'string') {
+  if (method === 'POST' && matchTradeApiSearch(url) && typeof init?.body === 'string') {
     requestBodyText = init.body;
   }
 
   const response = await originalFetch.apply(this, arguments);
 
   try {
-    if (response.ok && (SEARCH_PATH_RE.test(url) || FETCH_PATH_RE.test(url))) {
+    const isSearch = Boolean(matchTradeApiSearch(url));
+    const isFetch = isTradeApiFetch(url);
+    if (response.ok && (isSearch || isFetch)) {
       const cloned = response.clone();
       const json = await cloned.json();
-      if (SEARCH_PATH_RE.test(url) && method === 'POST') {
+      if (isSearch && method === 'POST') {
         handleCapturedSearch(url, requestBodyText, json);
-      } else if (FETCH_PATH_RE.test(url)) {
+      } else if (isFetch) {
         handleCapturedFetch(url, json);
       }
     }
@@ -326,15 +351,15 @@ XMLHttpRequest.prototype.open = function wrappedOpen(method, url) {
 
 XMLHttpRequest.prototype.send = function wrappedSend(body) {
   const meta = xhrMeta.get(this);
-  if (meta && (SEARCH_PATH_RE.test(meta.url) || FETCH_PATH_RE.test(meta.url))) {
+  if (meta && (matchTradeApiSearch(meta.url) || isTradeApiFetch(meta.url))) {
     const bodyText = typeof body === 'string' ? body : null;
     this.addEventListener('load', () => {
       if (this.status < 200 || this.status >= 300) return;
       const json = safeJsonParse(this.responseText);
       if (!json) return;
-      if (SEARCH_PATH_RE.test(meta.url) && meta.method === 'POST') {
+      if (matchTradeApiSearch(meta.url) && meta.method === 'POST') {
         handleCapturedSearch(meta.url, bodyText, json);
-      } else if (FETCH_PATH_RE.test(meta.url)) {
+      } else if (isTradeApiFetch(meta.url)) {
         handleCapturedFetch(meta.url, json);
       }
     });
@@ -407,7 +432,7 @@ window.addEventListener('message', async (event) => {
 
   try {
     const res = await originalFetch(
-      `https://www.pathofexile.com/api/trade2/search/${getRealmPrefix()}${encodeURIComponent(league)}`,
+      buildTradeApiSearchUrl(league, window.location.href),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

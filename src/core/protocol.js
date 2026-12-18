@@ -1,3 +1,5 @@
+import { buildTradeSearchUrl, getRealmPrefixForUrl } from './trade-site.js';
+
 export const POE2ZH_BRIDGE_SOURCE = 'poe2zh-main-world';
 export const POE2ZH_ISOLATED_SOURCE = 'poe2zh-isolated-world';
 
@@ -63,11 +65,11 @@ export function isValidBridgeMessage(event, expectedSource = POE2ZH_BRIDGE_SOURC
 }
 
 export function getRealmPrefix() {
-  return /\/trade2\/(?:search|exchange)\/poe2\//i.test(window.location.pathname) ? 'poe2/' : '';
+  return getRealmPrefixForUrl(window.location.href);
 }
 
 export function openTradeSearch(league, queryId) {
-  window.location.href = `https://www.pathofexile.com/trade2/search/${getRealmPrefix()}${encodeURIComponent(league)}/${encodeURIComponent(queryId)}`;
+  window.location.href = buildTradeSearchUrl(league, queryId, window.location.href);
 }
 
 export function transformStatFuzzyInput(value, inputType = '') {

@@ -86,7 +86,8 @@ const UI_LABEL_SELECTORS = [
   '.info > small',
   '.verifiedStatus',
   '.results h3',
-  '#trade h3'
+  '#trade h3',
+  'main.trade__main h3'
 ];
 
 const RESULT_COUNT_RE = /^Showing\s+(\d+)\s+results?\s+\((\d+)\s+matched\)$/i;

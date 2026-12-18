@@ -15,6 +15,7 @@
   "host_permissions": [
     "https://www.pathofexile.com/trade2/*",
     "https://www.pathofexile.com/api/trade2/*",
+    "https://pathofexile2.com/trade/*",
     "https://pathofexile.tw/api/trade2/*",
     "https://poe.ninja/poe2/api/*"
   ],
@@ -39,7 +40,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.pathofexile.com/trade2/*"
+        "https://www.pathofexile.com/trade2/*",
+        "https://pathofexile2.com/trade/*"
       ],
       "js": [
         "content/main-world.js"
@@ -49,7 +51,8 @@
     },
     {
       "matches": [
-        "https://www.pathofexile.com/trade2/*"
+        "https://www.pathofexile.com/trade2/*",
+        "https://pathofexile2.com/trade/*"
       ],
       "js": [
         "content/isolated.js"

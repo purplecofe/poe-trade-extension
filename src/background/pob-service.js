@@ -1,8 +1,8 @@
 import { POB_ENGINE_TARGET, STORAGE_KEYS } from '../core/protocol.js';
 import { decodePobCode, pobBuildId } from '../core/pob-code.js';
+import { TRADE_TAB_MATCH_PATTERNS } from '../core/trade-site.js';
 
 const OFFSCREEN_URL = 'offscreen/pob-offscreen.html';
-const TRADE_TABS = 'https://www.pathofexile.com/trade2/*';
 export const POB_STATS_VERSION = 2;
 
 let creating = null;
@@ -98,7 +98,7 @@ export async function comparePobItems(entries) {
 // The engine holds ~0.5–0.7 GB, so it only lives while a trade page is open.
 async function closeEngineIfNoTradeTabs() {
   if (!(await hasEngine())) return;
-  const tabs = await chrome.tabs.query({ url: TRADE_TABS });
+  const tabs = await chrome.tabs.query({ url: TRADE_TAB_MATCH_PATTERNS });
   if (tabs.length === 0) await chrome.offscreen.closeDocument();
 }
 

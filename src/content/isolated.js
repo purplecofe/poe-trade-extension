@@ -8,6 +8,7 @@ import {
   normalizeDisplayMode,
   openTradeSearch
 } from '../core/protocol.js';
+import { detectLeagueFromUrl, detectSearchSlugFromUrl } from '../core/trade-site.js';
 import { extractActiveFilters } from '../core/highlighter.js';
 import { buildBilingualSearchPayload, normalizeFetchedEntry } from '../core/translator.js';
 import { summarizeQueryTitle } from '../core/bookmarks-history.js';
@@ -27,24 +28,21 @@ import { tradeItemToPobText } from '../core/pob-item.js';
 import { summarizePobResult } from '../core/pob-delta.js';
 import { formatQuickFilterFeedback } from '../core/quick-filter.js';
 
-function detectLeagueFromUrl(urlString = window.location.href) {
-  const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)/i.exec(urlString);
-  const league = match ? decodeURIComponent(match[1]).trim() : '';
-  if (!league || /^poe2$/i.test(league)) return 'Standard';
-  return league;
+function findTradeRoot() {
+  return document.getElementById('trade') || document.querySelector('main.trade__main');
 }
 
-function detectSearchSlugFromUrl(urlString = window.location.href) {
-  const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)\/([^/?#]+)/i.exec(urlString);
-  if (!match) return null;
-  const league = decodeURIComponent(match[1]).trim();
-  const queryId = decodeURIComponent(match[2]).trim();
-  if (!league || /^poe2$/i.test(league) || !queryId) return null;
-  return { league, queryId };
+function getUiRoots(tradeRoot) {
+  const roots = [tradeRoot];
+  const nav = document.querySelector('.trade__navigation');
+  if (nav && (!tradeRoot || !tradeRoot.contains(nav))) {
+    roots.push(nav);
+  }
+  return roots;
 }
 
 function waitForTradeRoot(timeoutMs = 8000) {
-  const existing = document.getElementById('trade');
+  const existing = findTradeRoot();
   if (existing) return Promise.resolve(existing);
 
   return new Promise((resolve) => {
@@ -58,12 +56,12 @@ function waitForTradeRoot(timeoutMs = 8000) {
     };
 
     const observer = new MutationObserver(() => {
-      const node = document.getElementById('trade');
+      const node = findTradeRoot();
       if (node) finish(node);
     });
 
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    const timer = setTimeout(() => finish(document.getElementById('trade')), timeoutMs);
+    const timer = setTimeout(() => finish(findTradeRoot()), timeoutMs);
   });
 }
 
@@ -85,7 +83,7 @@ async function init() {
   let bookmarks = initResp.bookmarks;
   let history = initResp.history || [];
 
-  let currentLeague = detectLeagueFromUrl();
+  let currentLeague = detectLeagueFromUrl(window.location.href);
   let currentRates = null;
   let activeFilters = extractActiveFilters(null);
   let lastCapturedSearch = null;
@@ -117,7 +115,7 @@ async function init() {
 
   async function refreshRates(league, forceRefresh = false) {
     if (!chrome.runtime?.id) return;
-    currentLeague = league || detectLeagueFromUrl();
+    currentLeague = league || detectLeagueFromUrl(window.location.href);
     const res = await chrome.runtime.sendMessage({
       type: RUNTIME_TYPES.GET_CURRENCY_RATES,
       league: currentLeague,
@@ -159,7 +157,9 @@ async function init() {
   function applySettings(nextSettings) {
     settings = { ...nextSettings, displayMode: normalizeDisplayMode(nextSettings?.displayMode) };
     applyDisplayClasses(document, settings);
-    syncDisplayModeText(tradeRoot, settings.displayMode);
+    for (const root of getUiRoots(tradeRoot)) {
+      syncDisplayModeText(root, settings.displayMode);
+    }
     patchInputPlaceholders(tradeRoot, dictionary, settings);
     patchStatFilterTiers(document, tradeRoot, dictionary, settings);
     drawer.update({ settings });
@@ -442,7 +442,9 @@ async function init() {
     if (changes[STORAGE_KEYS.DICTIONARY]?.newValue) {
       dictionary = changes[STORAGE_KEYS.DICTIONARY].newValue;
       syncSearchIndexToMainWorld(dictionary);
-      patchUiLabels(document, tradeRoot, dictionary, settings);
+      for (const root of getUiRoots(tradeRoot)) {
+        patchUiLabels(document, root, dictionary, settings);
+      }
       patchInputPlaceholders(tradeRoot, dictionary, settings);
       patchStatFilterTiers(document, tradeRoot, dictionary, settings);
     }
@@ -482,7 +484,9 @@ async function init() {
           lastUrl = window.location.href;
           await handleUrlChange(lastUrl);
         }
-        patchUiLabels(document, tradeRoot, dictionary, settings);
+        for (const root of getUiRoots(tradeRoot)) {
+          patchUiLabels(document, root, dictionary, settings);
+        }
         patchInputPlaceholders(tradeRoot, dictionary, settings);
         patchStatFilterTiers(document, tradeRoot, dictionary, settings);
         await repatchRows();
@@ -518,10 +522,14 @@ async function init() {
     const res = await pobPreloadPromise;
     if (res && !res.ok) drawer.update({ pobError: `PoB 引擎無法啟動：${res.error}` });
   })().catch((err) => console.warn('[poe2zh] PoB preload failed', err));
-  patchUiLabels(document, tradeRoot, dictionary, settings);
+  for (const root of getUiRoots(tradeRoot)) {
+    patchUiLabels(document, root, dictionary, settings);
+  }
   patchInputPlaceholders(tradeRoot, dictionary, settings);
   patchStatFilterTiers(document, tradeRoot, dictionary, settings);
-  syncDisplayModeText(tradeRoot, normalizeDisplayMode(settings.displayMode));
+  for (const root of getUiRoots(tradeRoot)) {
+    syncDisplayModeText(root, normalizeDisplayMode(settings.displayMode));
+  }
   await handleUrlChange(window.location.href);
   await refreshRates(currentLeague);
 }

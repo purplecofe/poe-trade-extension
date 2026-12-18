@@ -12,7 +12,7 @@ PoE2 Trade 繁體中文化與交易助手
 為 Path of Exile 2 官方交易市集提供繁體中文／中英文切換、書籤分類、歷史搜尋紀錄、命中詞綴高亮與通貨等值換算。
 
 ### Detailed Description
-在 Path of Exile 2 官方交易市集（`pathofexile.com/trade2`）直接加入完整的繁體中文支援、交易效率工具與本機 PoB 試裝比較功能，讓你更直覺地搜尋裝備、比價與評估提升幅度。
+在 Path of Exile 2 官方交易市集（`pathofexile.com/trade2` 與 `pathofexile2.com/trade`）直接加入完整的繁體中文支援、交易效率工具與本機 PoB 試裝比較功能，讓你更直覺地搜尋裝備、比價與評估提升幅度。
 
 #### 主要功能
 - **繁體中文／中英文切換**：中文模式顯示裝備名稱、詞綴中英對照與介面繁體中文（含搜尋條件選單、上架時間與結果數量），也可透過工具列或側欄一鍵切換回英文。
@@ -34,7 +34,7 @@ PoE2 Trade 繁體中文化與交易助手
 - 僅連線至 Path of Exile 官方交易市集靜態資料端點（更新中英詞庫）與 `poe.ninja` 公開匯率 API（取得各賽季通貨行情）。
 
 #### 備註
-- 本擴充功能為社群開發的第三方工具，非 Grinding Gear Games 官方產品，僅在 `https://www.pathofexile.com/trade2/*` 頁面運作。
+- 本擴充功能為社群開發的第三方工具，非 Grinding Gear Games 官方產品，僅在 `https://www.pathofexile.com/trade2/*` 與 `https://pathofexile2.com/trade/*` 頁面運作。
 
 ## Permissions Justification
 
@@ -47,6 +47,7 @@ PoE2 Trade 繁體中文化與交易助手
 
 ### Host Permissions Justification
 - `https://www.pathofexile.com/trade2/*`: Injects localization overlays, search bookmarks drawer, mod highlights, currency equivalent badges, quick-filter buttons, tier selectors, and the PoB comparison modal directly onto the official Path of Exile 2 trade website.
+- `https://pathofexile2.com/trade/*`: Injects the same localization overlays and trading utilities on the Path of Exile 2 standalone trade domain, and allows `chrome.tabs.query` to keep the local PoB engine alive while a `pathofexile2.com/trade` tab is open.
 - `https://www.pathofexile.com/api/trade2/*`: Fetches the official English stat and currency definitions to align term IDs when refreshing the local translation dictionary.
 - `https://pathofexile.tw/api/trade2/*`: Fetches the official Traditional Chinese stat and currency definitions to keep the local translation dictionary up to date.
 - `https://poe.ninja/poe2/api/*`: Fetches per-league Path of Exile 2 currency exchange rates for displaying equivalent item prices.
@@ -54,7 +55,7 @@ PoE2 Trade 繁體中文化與交易助手
 ## Privacy & Data Use
 - All user bookmarks, search history, settings, and imported Path of Building 2 build data are stored strictly locally on the user's device via browser local storage.
 - PoB item comparisons execute entirely locally inside the extension's bundled WebAssembly engine; build codes and item stats are never uploaded to any external server.
-- No personal data, account credentials, browsing history outside `pathofexile.com/trade2`, or analytics telemetry are collected or transmitted to any third-party server.
+- No personal data, account credentials, browsing history outside `pathofexile.com/trade2` and `pathofexile2.com/trade`, or analytics telemetry are collected or transmitted to any third-party server.
 - External network requests are made only to official Path of Exile 2 trade static data endpoints (for dictionary updates) and `poe.ninja` (for public league currency exchange rates).
 
 ## Version History

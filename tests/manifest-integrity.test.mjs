@@ -23,6 +23,18 @@ test('dist/manifest.json follows Chrome MV3 rules and references existing files'
   assert.equal(manifest.manifest_version, 3);
   assert.ok(manifest.action);
   assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.ok(manifest.host_permissions.includes('https://www.pathofexile.com/trade2/*'));
+  assert.ok(manifest.host_permissions.includes('https://pathofexile2.com/trade/*'));
+  assert.equal(
+    manifest.host_permissions.some((p) => p.includes('pathofexile2.com/api/')),
+    false,
+    'host_permissions must not request unnecessary pathofexile2.com/api/* access'
+  );
+  assert.equal(manifest.content_scripts.length, 2);
+  for (const cs of manifest.content_scripts) {
+    assert.ok(cs.matches.includes('https://www.pathofexile.com/trade2/*'));
+    assert.ok(cs.matches.includes('https://pathofexile2.com/trade/*'));
+  }
 
   for (const [size, rel] of Object.entries(manifest.icons)) {
     const full = path.join(DIST, rel);
