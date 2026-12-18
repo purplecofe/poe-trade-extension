@@ -104,6 +104,17 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
   - driver 先用 PoB 自己的 XML 檢查擋下這類輸入。
   - 如果仍然失敗，會回傳 `restart: true`。第 3 步的 offscreen 收到這個旗標時，要重建 Lua 狀態並重新載入上一個構築。
 
+## 步驟 3 的實作紀錄
+
+- 引擎在 offscreen 文件啟動的 Worker 裡執行，offscreen 只負責轉送訊息。建立原因填 `WORKERS`，和實際用途相符。
+- `minimum_chrome_version` 提高到 116，因為用到 `chrome.offscreen.hasDocument`。
+- 所有分頁都離開市集後，service worker 會關閉 offscreen 文件，釋放約 0.5～0.7GB 的記憶體。
+- 匯出碼在 service worker 解碼。解開後超過 8MB 就拒絕，避免解壓縮炸彈。也會分辨流亡黯道 1 的構築和連結，給出對應的錯誤訊息。
+- 驗證範圍：
+  - 打包後的 `pob-worker.js` 在 Chromium 頁面中比對黃金值，495 個數值 0 筆不符。
+  - 暖機 2.6 秒；載入構築 0.6～0.9 秒；比較 14 件物品 0.3～0.5 秒。
+  - service worker 和 offscreen 之間的訊息轉送還沒在真正的擴充功能中測過，留到步驟 5。
+
 ## 已知風險
 
 - **PoB 更新：** 遊戲改版後 PoB 會跟著更新，每次都要重跑第 2 步的測試。

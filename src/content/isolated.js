@@ -69,6 +69,9 @@ async function init() {
   const initResp = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_INIT_STATE });
   if (!initResp?.ok) return;
 
+  // Preload PoB: start the engine and load the saved build while the user is still searching.
+  chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_GET_STATE }).catch(() => {});
+
   let settings = initResp.settings;
   let dictionary = initResp.dictionary;
   let bookmarks = initResp.bookmarks;

@@ -89,7 +89,9 @@ export async function buildEngine() {
   const zip = await loadPobZip();
   const files = [];
   const stats = { files: 0, transpiled: 0 };
+  let license = null;
   for (const entry of zipEntries(zip)) {
+    if (entry.name.endsWith('/LICENSE.md') && entry.name.split('/').length === 2) license = entry.read();
     const p = enginePath(entry.name);
     if (!p) continue;
     let data = entry.read();
@@ -118,13 +120,16 @@ export async function buildEngine() {
   });
   stats.files = files.length;
 
+  if (!license) throw new Error('PoB zip has no LICENSE.md');
   const glue = await fs.readFile(path.join(ROOT, 'node_modules/wasmoon/dist/glue.wasm'));
   await fs.rm(ENGINE_DIR, { recursive: true, force: true });
   await fs.mkdir(ENGINE_DIR, { recursive: true });
   await Promise.all([
     fs.writeFile(path.join(ENGINE_DIR, 'engine.bin'), Buffer.concat(files.map(([, d]) => d))),
     fs.writeFile(path.join(ENGINE_DIR, 'engine.idx.json'), JSON.stringify({ pobVersion: POB_VERSION, files: index })),
-    fs.writeFile(path.join(ENGINE_DIR, 'glue.wasm'), patchFloatMark(glue))
+    fs.writeFile(path.join(ENGINE_DIR, 'glue.wasm'), patchFloatMark(glue)),
+    fs.writeFile(path.join(ENGINE_DIR, 'LICENSE-PathOfBuilding.md'), license),
+    fs.copyFile(path.join(ROOT, 'node_modules/wasmoon/LICENSE'), path.join(ENGINE_DIR, 'LICENSE-wasmoon.txt'))
   ]);
   return { ...stats, bytes: offset };
 }

@@ -19,8 +19,15 @@ export const RUNTIME_TYPES = {
   SAVE_SETTINGS: 'SAVE_SETTINGS',
   SAVE_BOOKMARKS: 'SAVE_BOOKMARKS',
   ADD_HISTORY: 'ADD_HISTORY',
-  CLEAR_HISTORY: 'CLEAR_HISTORY'
+  CLEAR_HISTORY: 'CLEAR_HISTORY',
+  POB_SET_BUILD: 'POB_SET_BUILD',
+  POB_CLEAR_BUILD: 'POB_CLEAR_BUILD',
+  POB_GET_STATE: 'POB_GET_STATE',
+  POB_COMPARE: 'POB_COMPARE'
 };
+
+// Messages from the service worker to the offscreen PoB engine carry this target.
+export const POB_ENGINE_TARGET = 'poe2zh-pob-engine';
 
 export const STORAGE_KEYS = {
   SETTINGS: 'poe2zh_settings',
@@ -28,7 +35,8 @@ export const STORAGE_KEYS = {
   RATES: 'poe2zh_rates',
   BOOKMARKS: 'poe2zh_bookmarks',
   HISTORY: 'poe2zh_history',
-  BACKOFF: 'poe2zh_backoff'
+  BACKOFF: 'poe2zh_backoff',
+  POB_BUILD: 'poe2zh_pob_build'
 };
 
 export const DEFAULT_SETTINGS = {

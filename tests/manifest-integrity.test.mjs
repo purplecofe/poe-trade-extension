@@ -70,3 +70,32 @@ test('extension HTML has no inline scripts or inline event handlers, and JS has 
     assert.equal(/\.then\s*\(/.test(code), false, `.then() chain found in ${file}`);
   }
 });
+
+test('PoB engine: offscreen host, wasm CSP and a complete, patched engine bundle', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(DIST, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.permissions.includes('offscreen'));
+  const csp = manifest.content_security_policy.extension_pages;
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.equal(/'unsafe-eval'|'unsafe-inline'|https?:/.test(csp), false, `CSP must not allow eval, inline or remote code: ${csp}`);
+  assert.ok(Number(manifest.minimum_chrome_version) >= 116, 'chrome.offscreen.hasDocument needs Chrome 116');
+
+  const html = fs.readFileSync(path.join(DIST, 'offscreen', 'pob-offscreen.html'), 'utf8');
+  assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), false, 'Inline <script> found in pob-offscreen.html');
+  for (const src of html.match(/src="([^"]+)"/g).map((m) => m.slice(5, -1))) {
+    assert.ok(fs.existsSync(path.join(DIST, 'offscreen', src)), `Missing ${src}`);
+  }
+  assert.ok(fs.existsSync(path.join(DIST, 'offscreen', 'pob-worker.js')));
+
+  const pob = path.join(DIST, 'pob');
+  const index = JSON.parse(fs.readFileSync(path.join(pob, 'engine.idx.json'), 'utf8'));
+  const bundleSize = fs.statSync(path.join(pob, 'engine.bin')).size;
+  const end = Math.max(...index.files.map(([, offset, length]) => offset + length));
+  assert.equal(end, bundleSize, 'engine.idx.json must cover engine.bin exactly');
+  for (const name of ['HeadlessWrapper.lua', 'pob-prelude.lua', 'pob-driver.lua', 'lua/dkjson.lua', 'manifest.xml']) {
+    assert.ok(index.files.some(([p]) => p === name), `engine bundle is missing ${name}`);
+  }
+  const glue = fs.readFileSync(path.join(pob, 'glue.wasm'));
+  assert.equal(glue.includes(Buffer.from('-0123456789\0', 'latin1')), false, 'glue.wasm is not float-mark patched');
+  assert.ok(fs.existsSync(path.join(pob, 'LICENSE-PathOfBuilding.md')));
+  assert.ok(fs.existsSync(path.join(pob, 'LICENSE-wasmoon.txt')));
+});

@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  POB_ENGINE_TARGET,
   RATES_TTL_MS,
   RUNTIME_TYPES,
   STORAGE_KEYS
@@ -20,6 +21,13 @@ import {
   buildStatsDictionary,
   extractFilterUiPairs
 } from '../core/filters-dict.js';
+import {
+  clearPobBuild,
+  comparePobItems,
+  getPobState,
+  setPobBuild,
+  watchTradeTabs
+} from './pob-service.js';
 
 const CLEANUP_ALARM_NAME = 'poe2zh-cleanup-rates';
 
@@ -323,12 +331,27 @@ async function handleMessage(message) {
       return { ok: true, history: [] };
     }
 
+    case RUNTIME_TYPES.POB_SET_BUILD:
+      return setPobBuild(message.code);
+
+    case RUNTIME_TYPES.POB_CLEAR_BUILD:
+      return clearPobBuild();
+
+    case RUNTIME_TYPES.POB_GET_STATE:
+      return getPobState();
+
+    case RUNTIME_TYPES.POB_COMPARE:
+      return comparePobItems(message.entries);
+
     default:
       return { ok: false, error: `Unknown message type: ${message?.type}` };
   }
 }
 
+watchTradeTabs();
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.target === POB_ENGINE_TARGET) return false; // for the offscreen engine, not us
   (async () => {
     try {
       const result = await handleMessage(message);

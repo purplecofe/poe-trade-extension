@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "pob-wasm-probe",
+      "name": "dist-static",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "C:/Users/user/AppData/Local/Temp/claude/s/034117387946/scratchpad/pobexp/ext-test"],
-      "port": 8765
+      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "dist"],
+      "port": 8766
     }
   ]
 }
