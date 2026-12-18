@@ -1,5 +1,6 @@
 import { formatEquivalentPrice } from '../core/currency.js';
 import { matchModToFilters } from '../core/highlighter.js';
+import { formatPct, trend } from '../core/pob-delta.js';
 import {
   formatCategoryGroupLabel,
   formatTierOptionLabel,
@@ -497,7 +498,52 @@ export function extractDomPrice(priceEl, dict) {
   return { amount, currency: currencyId };
 }
 
-export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict) {
+function pobBadgeParts(pob) {
+  if (pob.status === 'pending') return { tip: 'PoB 計算中', parts: [['PoB 計算中…', 'flat']] };
+  if (pob.status === 'error') return { tip: pob.detail || pob.error, parts: [['PoB 無法比較', 'flat']] };
+  if (pob.status === 'no-slot') return { tip: '目前武器組沒有可放這件物品的槽位', parts: [['PoB：無可用槽位', 'flat']] };
+  const { best } = pob;
+  const parts = [
+    [`DPS ${formatPct(best.dps)}`, trend(best.dps)],
+    [`EHP ${formatPct(best.ehp)}`, trend(best.ehp)]
+  ];
+  if (best.warnings.length || pob.unparsed.length) parts.push(['⚠', 'warn']);
+  const notes = [...best.warnings, pob.unparsed.length ? `${pob.unparsed.length} 行詞綴 PoB 無法解析` : ''];
+  return { tip: [`換上${best.slotLabel}`, ...notes].filter(Boolean).join('\n'), parts };
+}
+
+// PoB try-on badge after the price: hit DPS and EHP change for the best slot. `pob` undefined removes it.
+export function patchPobBadge(doc, rowEl, pob) {
+  const existing = rowEl.querySelector('.poe2zh-pob-badge');
+  if (!pob || pob.status === 'unsupported') {
+    existing?.remove();
+    return;
+  }
+  const { tip, parts } = pobBadgeParts(pob);
+  const signature = JSON.stringify(parts);
+  if (existing?.getAttribute('data-sig') === signature) return;
+  let badge = existing;
+  if (!badge) {
+    badge = doc.createElement('div');
+    badge.className = 'poe2zh-pob-badge';
+    badge.setAttribute('role', 'button');
+    badge.setAttribute('tabindex', '0');
+    const priceEl = rowEl.querySelector('.price');
+    if (priceEl?.parentNode) priceEl.parentNode.insertBefore(badge, priceEl.nextSibling);
+    else rowEl.appendChild(badge);
+  }
+  badge.textContent = '';
+  for (const [text, tone] of parts) {
+    const span = doc.createElement('span');
+    span.className = `poe2zh-pob-${tone}`;
+    span.textContent = text;
+    badge.appendChild(span);
+  }
+  badge.title = `${tip}\n（點擊查看完整比較）`;
+  badge.setAttribute('data-sig', signature);
+}
+
+export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict, pob) {
   if (!doc || !rowEl) return;
 
   const usedRealMods = patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict);
@@ -533,6 +579,7 @@ export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRa
     priceEl?.querySelector('.poe2zh-price-eq')?.remove();
   }
 
+  patchPobBadge(doc, rowEl, pob);
   rowEl.setAttribute('data-poe2zh-patched', '1');
 }
 
@@ -981,7 +1028,8 @@ export async function patchAllRows({
   leagueRates,
   settings,
   dict,
-  win
+  win,
+  pobById = null
 }) {
   const rows = Array.from(doc.querySelectorAll('.resultset > div.row[data-id]'));
   const targets = rows.map((row) => {
@@ -993,7 +1041,8 @@ export async function patchAllRows({
   });
   await runBatched(
     targets,
-    ({ row, item }) => patchItemRow(doc, row, item, activeFilters, leagueRates, settings, dict),
+    ({ row, item }) =>
+      patchItemRow(doc, row, item, activeFilters, leagueRates, settings, dict, pobById?.get(row.getAttribute('data-id'))),
     win
   );
 }

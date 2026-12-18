@@ -30,7 +30,9 @@ function qualityOf(item) {
 // Runes are written as `Rune:` names; PoB derives their mods from its own rune data.
 export function tradeItemToPobText(item) {
   if (!item || typeof item !== 'object') return null;
-  const rarity = POB_RARITY[item.rarity] || 'RARE';
+  // Currency, gems and other non-equipment carry their own rarity names; PoB cannot equip them.
+  const rarity = item.rarity ? POB_RARITY[item.rarity] : 'RARE';
+  if (!rarity) return null;
   const out = [`Rarity: ${rarity}`];
   if (rarity === 'RARE' || rarity === 'UNIQUE') out.push(item.name || item.typeLine);
   out.push(rarity === 'MAGIC' ? item.typeLine : item.baseType || item.typeLine);

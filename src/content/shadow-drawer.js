@@ -1,5 +1,6 @@
 import { formatStatForClipboard, searchStatsBilingual } from '../core/translator.js';
 import { openTradeSearch } from '../core/protocol.js';
+import { formatPct, formatSigned, trend } from '../core/pob-delta.js';
 import {
   DEFAULT_FOLDER_ID,
   addBookmark,
@@ -242,6 +243,43 @@ option { background: #19191a; color: #f3f3f0; }
 .save-actions { display: flex; gap: 16px; }
 .save-actions button { height: 28px; }
 .save-actions button[type="submit"] { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+.pob-section { padding: 12px 0; border-top: 1px solid #2a2a2c; }
+.pob-section:first-child { border-top: 0; padding-top: 4px; }
+.pob-title { font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.pob-sub { margin-top: 2px; font-size: 12px; color: #b5b5b0; overflow-wrap: anywhere; }
+.pob-code {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin: 8px 0;
+  padding: 8px;
+  border: 1px solid #3a3a3c;
+  background: #19191a;
+  color: inherit;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  resize: vertical;
+  word-break: break-all;
+}
+.pob-code:focus-visible { outline: 0; border-color: #f3f3f0; }
+.pob-hint { font-size: 12px; color: #9b9b96; }
+.pob-actions { display: flex; align-items: center; gap: 16px; }
+.pob-actions .primary-btn { height: 36px; }
+.pob-actions .primary-btn[disabled] { opacity: 0.6; cursor: progress; }
+.pob-error { margin-top: 8px; font-size: 12px; color: #ff6a3d; }
+.pob-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
+.pob-stat span { display: block; font-size: 11px; color: #9b9b96; }
+.pob-stat b { font-size: 15px; font-weight: 600; }
+.pob-slot { margin-top: 10px; padding: 8px 10px; background: #19191a; }
+.pob-slot-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; white-space: nowrap; }
+.pob-slot-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: #9b9b96; }
+.pob-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin-top: 6px; font-size: 12px; }
+.pob-kv dt { color: #9b9b96; }
+.pob-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.pob-up { color: #7fd17f; }
+.pob-down { color: #e07a6a; }
+.pob-warn { margin-top: 6px; font-size: 12px; color: #e0b04f; }
+.pob-unparsed { margin: 6px 0 0; padding-left: 16px; font-size: 11px; color: #9b9b96; }
 @media (prefers-reduced-motion: reduce) {
   .drawer, .switch::before { transition: none; }
 }
@@ -251,7 +289,8 @@ const TABS = [
   ['bookmarks', '書籤'],
   ['history', '歷史'],
   ['stats', '詞綴'],
-  ['settings', '設定']
+  ['settings', '設定'],
+  ['pob', 'PoB']
 ];
 const CARD_STEPS = ['#19191a', '#202021', '#272728', '#2e2e30'];
 
@@ -274,7 +313,9 @@ export function createShadowDrawer({
   onBookmarksChange,
   onClearHistory,
   onReplaySearch,
-  onRefreshRates
+  onRefreshRates,
+  onPobImport,
+  onPobClear
 }) {
   const host = doc.createElement('div');
   host.id = 'poe2zh-drawer-host';
@@ -300,7 +341,14 @@ export function createShadowDrawer({
     addingFolder: false,
     newFolderDraft: '',
     confirmClear: false,
-    toast: ''
+    toast: '',
+    pobBuild: null, // { meta, stats } of the loaded build
+    pobBusy: '', // progress text while importing
+    pobError: '',
+    pobEditing: false,
+    pobCodeDraft: '',
+    pobConfirmClear: false,
+    pobItem: null // { name, summary } of the item whose badge was clicked
   };
 
   let toastTimer = null;
@@ -769,13 +817,144 @@ export function createShadowDrawer({
     ];
   }
 
+  function renderPobTab() {
+    const build = state.pobBuild;
+    const sections = [];
+
+    if (!build || state.pobEditing) {
+      const textarea = el('textarea', {
+        className: 'pob-code',
+        'data-k': 'pob-code',
+        'aria-label': 'PoB 匯出碼',
+        placeholder: '貼上 PoB 匯出碼',
+        spellcheck: 'false',
+        onInput: (e) => {
+          state.pobCodeDraft = e.target.value;
+        }
+      });
+      textarea.value = state.pobCodeDraft;
+      sections.push(
+        el('div', { className: 'pob-section' }, [
+          el('p', { className: 'pob-title', textContent: build ? '更換構築' : '匯入構築' }),
+          el('p', {
+            className: 'pob-hint',
+            textContent: '在 Path of Building 2 按「Import/Export Build」→「Generate」，複製匯出碼後貼在這裡。'
+          }),
+          textarea,
+          el('div', { className: 'pob-actions' }, [
+            btn('pob-import', state.pobBusy || '匯入', () => onPobImport(state.pobCodeDraft), {
+              className: 'primary-btn',
+              ...(state.pobBusy ? { disabled: 'true' } : {})
+            }),
+            build
+              ? btn('pob-cancel', '取消', () => {
+                  state.pobEditing = false;
+                  state.pobError = '';
+                  renderBody();
+                })
+              : null
+          ]),
+          state.pobError ? el('p', { className: 'pob-error', role: 'alert', textContent: state.pobError }) : null
+        ])
+      );
+    }
+
+    if (build) {
+      const m = build.meta || {};
+      const stat = (label, value) =>
+        el('div', { className: 'pob-stat' }, [el('span', { textContent: label }), el('b', { textContent: value })]);
+      const n = (v) => Math.round(v).toLocaleString('en-US');
+      sections.push(
+        el('div', { className: 'pob-section' }, [
+          el('p', {
+            className: 'pob-title',
+            textContent: [m.ascendancy || m.className, m.level ? `Lv${m.level}` : ''].filter(Boolean).join(' · ')
+          }),
+          m.mainSkill ? el('p', { className: 'pob-sub', textContent: `主技能：${m.mainSkill}` }) : null,
+          el('div', { className: 'pob-stats' }, [
+            stat('命中 DPS', n(build.stats.TotalDPS)),
+            stat('有效生命（EHP）', n(build.stats.TotalEHP)),
+            stat('生命', n(build.stats.Life)),
+            stat('能量護盾', n(build.stats.EnergyShield))
+          ]),
+          state.pobEditing
+            ? null
+            : el('div', { className: 'links', style: 'margin-top:12px' }, [
+                btn('pob-edit', '更換構築', () => {
+                  state.pobEditing = true;
+                  state.pobCodeDraft = '';
+                  renderBody();
+                }),
+                btn('pob-clear', state.pobConfirmClear ? '確定移除構築？' : '移除構築', () => {
+                  state.pobConfirmClear = !state.pobConfirmClear;
+                  if (!state.pobConfirmClear) onPobClear();
+                  renderBody();
+                })
+              ])
+        ])
+      );
+    }
+
+    if (build && state.pobItem) sections.push(renderPobItem(state.pobItem));
+    if (build && !state.pobItem) {
+      sections.push(el('p', { className: 'empty', textContent: '點擊搜尋結果上的 PoB 標籤，查看換上該物品的完整差值。' }));
+    }
+    return sections;
+  }
+
+  function renderPobItem({ name, summary }) {
+    const children = [el('p', { className: 'pob-title', textContent: name })];
+    if (summary.status === 'pending') children.push(el('p', { className: 'pob-sub', textContent: '計算中…' }));
+    if (summary.status === 'error') {
+      children.push(el('p', { className: 'pob-error', textContent: `PoB 無法比較這件物品：${summary.detail || summary.error}` }));
+    }
+    if (summary.status === 'no-slot') {
+      children.push(el('p', { className: 'pob-sub', textContent: '目前使用中的武器組沒有可以放這件物品的槽位。' }));
+    }
+    const tone = (v) => ({ up: 'pob-up', down: 'pob-down' })[trend(v)] || '';
+    const row = (label, text, value) => [
+      el('dt', { textContent: label }),
+      el('dd', { className: tone(value), textContent: text })
+    ];
+    for (const d of summary.slots || []) {
+      const resists = d.resists.filter((r) => Math.round(r.delta) !== 0);
+      children.push(
+        el('div', { className: 'pob-slot' }, [
+          el('div', { className: 'pob-slot-head' }, [
+            d.slotLabel,
+            el('span', {
+              textContent: d.replacing ? `取代 ${d.replacing}` : '空槽位',
+              title: d.replacing || ''
+            })
+          ]),
+          el('dl', { className: 'pob-kv' }, [
+            ...row('命中 DPS', formatPct(d.dps), d.dps),
+            ...row('EHP', formatPct(d.ehp), d.ehp),
+            ...row('生命', formatSigned(d.life), d.life),
+            ...row('能量護盾', formatSigned(d.energyShield), d.energyShield),
+            ...resists.flatMap((r) => row(`${r.label}抗性`, `${formatSigned(r.delta)}%`, r.delta))
+          ]),
+          ...d.warnings.map((w) => el('p', { className: 'pob-warn', textContent: `⚠ ${w}` }))
+        ])
+      );
+    }
+    if (summary.unparsed?.length) {
+      children.push(
+        el('p', { className: 'pob-warn', textContent: `⚠ 以下 ${summary.unparsed.length} 行詞綴 PoB 尚未支援，差值未計入：` }),
+        el('ul', { className: 'pob-unparsed' }, summary.unparsed.map((line) => el('li', { textContent: line })))
+      );
+    }
+    return el('div', { className: 'pob-section' }, children);
+  }
+
   function renderBody() {
     const prevScrollTop = bodyEl.scrollTop;
     const render = {
       bookmarks: renderBookmarksTab,
       history: renderHistoryTab,
       stats: renderStatSearchTab,
-      settings: renderSettingsTab
+      settings: renderSettingsTab,
+      pob: renderPobTab
     }[state.activeTab];
     swap(bodyEl, render());
     bodyEl.scrollTop = prevScrollTop;
@@ -994,7 +1173,8 @@ export function createShadowDrawer({
         bookmarks: 'bookmarks' in patch,
         history: 'history' in patch,
         stats: 'dictionary' in patch && !state.statQuery,
-        settings: 'settings' in patch || 'rates' in patch || 'currentLeague' in patch
+        settings: 'settings' in patch || 'rates' in patch || 'currentLeague' in patch,
+        pob: Object.keys(patch).some((k) => k.startsWith('pob'))
       }[state.activeTab];
 
       if ('bookmarks' in patch) {
@@ -1008,6 +1188,13 @@ export function createShadowDrawer({
         renderFoot();
       }
     },
-    notify: showToast
+    notify: showToast,
+    // Badge click: show the full comparison for one item.
+    showPobItem(pobItem) {
+      state.pobItem = pobItem;
+      if (state.activeTab !== 'pob') selectTab('pob');
+      else renderBody();
+      setDrawerOpen(true);
+    }
   };
 }

@@ -45,7 +45,9 @@ test('markup is stripped from every mod line', () => {
   }
 });
 
-test('invalid input returns null', () => {
+test('invalid input and non-equipment return null', () => {
   assert.equal(tradeItemToPobText(null), null);
   assert.equal(tradeItemToPobText('x'), null);
+  assert.equal(tradeItemToPobText({ rarity: 'Currency', typeLine: 'Exalted Orb', baseType: 'Exalted Orb' }), null);
+  assert.equal(tradeItemToPobText({ rarity: 'Gem', typeLine: 'Spark', baseType: 'Spark' }), null);
 });
