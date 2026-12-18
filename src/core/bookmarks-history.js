@@ -26,13 +26,6 @@ export function addFolder(state, name) {
   };
 }
 
-export function toggleFolderCollapsed(state, folderId) {
-  return {
-    ...state,
-    folders: state.folders.map((f) => (f.id === folderId ? { ...f, collapsed: !f.collapsed } : f))
-  };
-}
-
 export function removeFolder(state, folderId) {
   if (folderId === DEFAULT_FOLDER_ID) return state;
   return {

@@ -8,235 +8,265 @@ import {
   moveBookmark,
   removeBookmark,
   removeFolder,
-  toggleFolderCollapsed,
   validateAndParseImport
 } from '../core/bookmarks-history.js';
 
 const DRAWER_CSS = `
 :host {
   all: initial;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-  color: #e6dfd3;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+h2, p { margin: 0; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .backdrop {
   display: none;
   position: fixed;
   inset: 0;
   z-index: 2147483639;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.5);
 }
 @media (max-width: 1599px) {
   .backdrop.open { display: block; }
+}
+.toggle-tab, .drawer {
+  font-family: "Inter Tight", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .toggle-tab {
   position: fixed;
   right: 0;
   top: 130px;
   z-index: 2147483640;
-  background: #1a1c22;
-  color: #eccb7e;
-  border: 1px solid #9b7838;
-  border-right: none;
-  border-radius: 8px 0 0 8px;
-  padding: 10px 8px;
-  cursor: pointer;
+  width: 48px;
+  height: 36px;
+  background: #f3f3f0;
+  color: #0b0b0b;
   font-size: 13px;
-  font-weight: 700;
-  writing-mode: vertical-rl;
-  letter-spacing: 2px;
-  box-shadow: -2px 4px 14px rgba(0,0,0,0.55);
+  font-weight: 600;
+  text-align: center;
 }
-.toggle-tab:hover { background: #262933; border-color: #e5b453; }
+.toggle-tab:hover { background: #fff; }
 .drawer {
   position: fixed;
   top: 0;
   right: 0;
   width: 348px;
-  max-width: 92vw;
+  max-width: 100vw;
   height: 100vh;
   z-index: 2147483641;
-  background: #13151a;
-  border-left: 1px solid #6e5528;
-  box-shadow: -6px 0 24px rgba(0,0,0,0.7);
+  background: #0f0f10;
+  color: #f3f3f0;
+  border-left: 1px solid #2a2a2c;
   display: flex;
   flex-direction: column;
+  visibility: hidden;
   transform: translateX(100%);
-  transition: transform 0.18s ease-out;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.22s;
+}
+.drawer.open { transform: none; visibility: visible; transition-delay: 0s; }
+.nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 10px 0 20px;
   font-size: 13px;
+  font-weight: 500;
 }
-.drawer.open { transform: translateX(0); }
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  background: #1b1e26;
-  border-bottom: 1px solid #3c3322;
-}
-.brand { font-weight: 700; color: #f0cf82; font-size: 14px; }
+.tabs { display: flex; gap: 18px; }
+.tabs button { height: 32px; color: #8b8b86; }
+.tabs button:hover, .tabs button.active { color: #f3f3f0; }
 .close-btn {
-  background: transparent;
-  border: 1px solid #494e5c;
-  color: #cfc9bc;
-  border-radius: 4px;
-  padding: 2px 8px;
-  cursor: pointer;
-}
-.controls {
-  padding: 8px 12px;
-  background: #171a21;
-  border-bottom: 1px solid #2b2f3a;
-  display: grid;
-  gap: 6px;
-}
-.ctrl-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
 }
-.ctrl-pills {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.seg {
-  display: inline-flex;
-  border: 1px solid #404452;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.seg button {
-  background: #1f232c;
-  color: #c5bfb4;
-  border: none;
-  padding: 3px 8px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.seg button.active {
-  background: #a97c2c;
-  color: #111317;
+.head { flex: none; display: flex; align-items: flex-start; padding: 8px 20px 14px; }
+.head h2 {
+  font-size: 30px;
+  line-height: 1.1;
   font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
-.pill-btn {
-  background: #232732;
-  color: #e6dfd3;
-  border: 1px solid #494f60;
-  border-radius: 4px;
-  padding: 3px 7px;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.pill-btn.active { border-color: #d6a449; color: #f2cf83; }
-.rate-status {
-  font-size: 11px;
-  color: #a9afb9;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.rate-status.warn { color: #e89f61; }
-.tabs {
-  display: flex;
-  border-bottom: 1px solid #2d313d;
-  background: #16181f;
-}
-.tabs button {
-  flex: 1;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: #a5a096;
-  padding: 8px 4px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.tabs button.active {
-  color: #f0cf82;
-  border-bottom-color: #e5b453;
-  font-weight: 600;
-}
-.toast-slot:empty { display: none; }
-.toast {
-  margin: 8px 12px 0;
-  padding: 6px 8px;
-  border-radius: 4px;
-  background: #242a35;
-  border-left: 3px solid #e5b453;
-  font-size: 12px;
-  color: #f3dfad;
-}
-.body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 12px;
-}
-.section-actions {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-}
-input[type="text"], select {
-  background: #1e222b;
-  color: #eee8dc;
-  border: 1px solid #444a58;
-  border-radius: 4px;
-  padding: 5px 8px;
-  font-size: 12px;
-}
-.grow { flex: 1; min-width: 0; }
-.primary-btn {
-  background: #c8963e;
-  color: #111317;
-  border: none;
-  border-radius: 4px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.primary-btn:hover { background: #ddb05b; }
-.folder {
-  border: 1px solid #2d313c;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  background: #181b22;
-}
-.folder-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  background: #1e222b;
-  cursor: pointer;
-  font-weight: 600;
-  color: #ebd08f;
-}
+.count { margin: 2px 0 0 6px; color: #ff6a3d; font-size: 12px; font-weight: 600; line-height: 1; }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 20px 16px; scrollbar-width: thin; }
+.empty { color: #9b9b96; padding: 12px 0; }
+
+.stack { display: flex; flex-direction: column; }
 .card {
-  padding: 7px 8px;
-  border-top: 1px solid #272b36;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px 12px;
+  border-radius: 12px;
+  background: var(--step);
+  box-shadow: 0 -1px 0 #4a4a4d, 0 -6px 14px rgba(0, 0, 0, 0.3);
+}
+.card:not(:last-child) { margin-bottom: -12px; }
+.card:not(.on):hover { background: #343436; }
+.card.on { background: #3a3a3c; }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+}
+.card-title, .card-detail { overflow: hidden; text-overflow: ellipsis; }
+.card-title { flex: 0 1 auto; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.card-detail { flex: 0 1 auto; min-width: 0; max-width: 50%; font-size: 12px; color: #aeaea9; }
+.card.on .card-head { padding: 10px 0 4px; }
+.card.on .card-title, .card.on .card-detail { white-space: normal; overflow-wrap: anywhere; }
+.card.on .card-detail { color: #c9c9c4; }
+.card-meta { font-size: 12px; color: #c9c9c4; overflow-wrap: anywhere; }
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  padding: 8px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.card-actions button { height: 28px; }
+.card:not(:last-child) .card-actions { padding-bottom: 8px; }
+.drawer :is(.card-actions, .row-actions, .links, .folders, .save-form) button:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+
+.row:not(:first-child), .body > .row { border-top: 1px solid #2a2a2c; }
+.row-head {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 0;
+  font-size: 12px;
+  white-space: normal;
 }
-.card-title { font-weight: 600; color: #f0ece3; word-break: break-word; }
-.card-meta { font-size: 11px; color: #989fa9; }
-.card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.mini-btn {
-  background: #242834;
-  color: #ded7c9;
-  border: 1px solid #3f4554;
-  border-radius: 3px;
-  padding: 2px 6px;
-  font-size: 11px;
-  cursor: pointer;
+.row-title { font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.row-sub { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; letter-spacing: 0; color: #b5b5b0; }
+.row-side { padding-left: 12px; color: #b5b5b0; }
+.row-actions { display: flex; gap: 16px; padding: 0 0 10px 24px; }
+.row-actions button { text-decoration: underline; text-underline-offset: 4px; }
+
+input[type="text"] {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #5c5c60;
+  border-radius: 0;
+  background: transparent;
 }
-.mini-btn:hover { border-color: #c8963e; color: #f3d48a; }
-.mini-btn.danger:hover { border-color: #d95d5d; color: #ff9c9c; }
-.empty { color: #8c929c; font-size: 12px; text-align: center; padding: 20px 6px; }
+input[type="text"]:focus-visible { outline: 0; border-bottom: 1px solid #f3f3f0; }
+input::placeholder { color: #8b8b86; opacity: 1; }
+.stat-input { height: 36px; font-size: 14px; }
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  border-top: 1px solid #2a2a2c;
+}
+.setting > span { font-size: 13px; font-weight: 500; }
+.seg { display: flex; }
+.seg button { height: 26px; padding: 0 10px; color: #b5b5b0; font-weight: 500; }
+.seg button.active { background: #f3f3f0; color: #0b0b0b; }
+.switch { width: 34px; height: 20px; padding: 2px; border-radius: 10px; background: #3a3a3c; }
+.switch::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: #b5b5b0; transition: transform 0.15s ease-out; }
+.switch[aria-checked="true"] { background: #f3f3f0; }
+.switch[aria-checked="true"]::before { background: #0b0b0b; transform: translateX(14px); }
+select { height: 28px; border: 0; background: transparent; text-align: right; cursor: pointer; }
+option { background: #19191a; color: #f3f3f0; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 14px; border-top: 1px solid #2a2a2c; }
+.rate-status { margin-top: 12px; font-size: 12px; color: #9b9b96; }
+.rate-status.warn { color: #ff6a3d; }
+
+.toast-slot { flex: none; }
+.toast { margin: 0 20px; padding: 8px 0; border-top: 1px solid #2a2a2c; font-weight: 500; }
+.folders {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  max-height: 100px;
+  overflow-y: auto;
+  padding: 8px 20px;
+}
+.folders button { max-width: 100%; height: 28px; overflow: hidden; text-overflow: ellipsis; }
+.pick { color: #8b8b86; }
+.pick.active { color: #f3f3f0; }
+.push { margin-left: auto; }
+.folders input { flex: 1; width: auto; min-width: 0; height: 28px; }
+.primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  padding: 0 18px 0 20px;
+  background: #f3f3f0;
+  color: #0b0b0b;
+  font-size: 14px;
+  font-weight: 600;
+}
+.primary-btn:hover { background: #fff; }
+.primary-btn:focus-visible { outline-offset: -4px; }
+.save-form {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 20px 12px;
+  border-top: 1px solid #2a2a2c;
+  background: #19191a;
+}
+.save-form input { height: 34px; font-size: 14px; font-weight: 500; }
+.save-folders { display: flex; flex-wrap: wrap; gap: 2px 14px; max-height: 84px; overflow-y: auto; }
+.save-folders button { height: 26px; }
+.save-actions { display: flex; gap: 16px; }
+.save-actions button { height: 28px; }
+.save-actions button[type="submit"] { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .switch::before { transition: none; }
+}
 `;
+
+const TABS = [
+  ['bookmarks', '書籤'],
+  ['history', '歷史'],
+  ['stats', '詞綴'],
+  ['settings', '設定']
+];
+const CARD_STEPS = ['#19191a', '#202021', '#272728', '#2e2e30'];
+
+// Auto-generated titles read "物品 · 詞綴"; show the two halves separately.
+function splitTitle(title) {
+  const at = title.indexOf(' · ');
+  return at > 0 ? [title.slice(0, at), title.slice(at + 3)] : [title, ''];
+}
+
+function formatWhen(ts) {
+  const d = new Date(ts);
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : d.toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' });
+}
 
 export function createShadowDrawer({
   doc,
@@ -261,8 +291,15 @@ export function createShadowDrawer({
     currentLeague: 'Standard',
     rates: null,
     statQuery: '',
+    openId: undefined, // undefined: first entry open, null: all closed
+    folderFilter: null,
+    movingId: null,
+    saving: false,
+    saveFolderId: DEFAULT_FOLDER_ID,
     bookmarkTitleDraft: '',
+    addingFolder: false,
     newFolderDraft: '',
+    confirmClear: false,
     toast: ''
   };
 
@@ -306,198 +343,372 @@ export function createShadowDrawer({
     state.open = Boolean(nextOpen);
     drawerEl.classList.toggle('open', state.open);
     backdropEl.classList.toggle('open', state.open);
-    tabBtnEl.textContent = state.open ? '收合助手' : 'PoE2 繁中助手';
+    tabBtnEl.setAttribute('aria-expanded', String(state.open));
     doc.documentElement?.classList?.toggle('poe2zh-drawer-open', state.open);
   }
 
-  function searchButtons(entry, replayLabel) {
+  // data-k identifies a control across re-renders so keyboard focus survives them
+  function swap(container, nodes) {
+    const key = shadow.activeElement?.dataset.k;
+    container.replaceChildren(...nodes.filter(Boolean));
+    if (!key) return;
+    const next = [...container.querySelectorAll('[data-k]')].find((n) => n.dataset.k === key);
+    if (next && next !== shadow.activeElement) next.focus({ preventScroll: true });
+  }
+
+  function btn(key, textContent, onClick, attrs = {}) {
+    return el('button', { type: 'button', 'data-k': key, textContent, onClick, ...attrs });
+  }
+
+  function icon(size, d) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(ns, 'svg');
+    const path = doc.createElementNS(ns, 'path');
+    for (const [k, v] of Object.entries({
+      width: size,
+      height: size,
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.6,
+      'aria-hidden': 'true'
+    })) {
+      svg.setAttribute(k, v);
+    }
+    path.setAttribute('d', d);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function getBookmarks() {
+    return state.bookmarks || { folders: [], bookmarks: [] };
+  }
+
+  function getOpenId(entries) {
+    return state.openId === undefined ? entries[0]?.id : state.openId;
+  }
+
+  function toggleEntry(id, isOpen) {
+    state.openId = isOpen ? null : id;
+    state.movingId = null;
+    renderBody();
+  }
+
+  function selectTab(key) {
+    state.activeTab = key;
+    state.openId = undefined;
+    state.movingId = null;
+    state.confirmClear = false;
+    bodyEl.scrollTop = 0;
+    renderTabs();
+    renderBody();
+    renderFoot();
+  }
+
+  function searchButtons(entry) {
     return [
       entry.queryId
-        ? el('button', {
-            className: 'mini-btn',
-            textContent: '開啟',
-            onClick: () => openTradeSearch(entry.league, entry.queryId)
-          })
+        ? btn(`open:${entry.id}`, '開啟', () => openTradeSearch(entry.league, entry.queryId))
         : null,
       entry.payload
-        ? el('button', {
-            className: 'mini-btn',
-            textContent: replayLabel,
-            onClick: () => onReplaySearch(state.currentLeague, entry.payload)
+        ? btn(`replay:${entry.id}`, '重播', () => onReplaySearch(state.currentLeague, entry.payload), {
+            title: `在目前賽季（${state.currentLeague}）重新搜尋`
           })
         : null
     ];
   }
 
-  function renderControls() {
-    const s = state.settings || {};
-    const modes = [
-      ['bilingual', '雙顯'],
-      ['zh', '純中'],
-      ['en', '原文']
+  function folderPicks(prefix, activeId, onPick) {
+    return getBookmarks().folders.map((f) =>
+      btn(`${prefix}:${f.id}`, f.name, () => onPick(f.id), {
+        className: `pick ${f.id === activeId ? 'active' : ''}`,
+        'aria-pressed': String(f.id === activeId)
+      })
+    );
+  }
+
+  function renderTabs() {
+    swap(
+      tabsEl,
+      TABS.map(([key, label]) =>
+        btn(`tab:${key}`, label, () => selectTab(key), {
+          className: state.activeTab === key ? 'active' : '',
+          'aria-pressed': String(state.activeTab === key)
+        })
+      )
+    );
+    const count = { bookmarks: getBookmarks().bookmarks.length, history: state.history.length }[
+      state.activeTab
     ];
+    headEl.replaceChildren(
+      el('h2', { textContent: TABS.find(([key]) => key === state.activeTab)[1] }),
+      el('span', { className: 'count', textContent: count === undefined ? '' : String(count) })
+    );
+  }
+
+  function renderBookmarkCard(bm, index, isOpen) {
+    const bmState = getBookmarks();
+    const [title, detail] = splitTitle(bm.title);
+    const head = btn(`card:${bm.id}`, '', () => toggleEntry(bm.id, isOpen), {
+      className: 'card-head',
+      'aria-expanded': String(isOpen)
+    });
+    head.append(
+      el('span', { className: 'card-title', textContent: title }),
+      el('span', { className: 'card-detail', textContent: detail })
+    );
+    const card = el(
+      'article',
+      {
+        className: `card ${isOpen ? 'on' : ''}`,
+        style: `--step: ${CARD_STEPS[Math.min(index, CARD_STEPS.length - 1)]}`
+      },
+      [head]
+    );
+    if (!isOpen) return card;
+
+    const folderName = bmState.folders.find((f) => f.id === bm.folderId)?.name;
+    card.append(
+      el('div', {
+        className: 'card-meta',
+        textContent: [folderName, bm.league, bm.payload ? '' : '僅連結'].filter(Boolean).join('，')
+      })
+    );
+    const actions =
+      state.movingId === bm.id
+        ? [
+            ...folderPicks('move', bm.folderId, (folderId) => {
+              state.movingId = null;
+              onBookmarksChange(moveBookmark(bmState, bm.id, folderId));
+            }),
+            btn('move-cancel', '取消', () => {
+              state.movingId = null;
+              renderBody();
+            })
+          ]
+        : [
+            ...searchButtons(bm),
+            bmState.folders.length > 1
+              ? btn(`moving:${bm.id}`, '移動', () => {
+                  state.movingId = bm.id;
+                  renderBody();
+                })
+              : null,
+            btn(`del:${bm.id}`, '刪除', () => {
+              state.openId = undefined;
+              onBookmarksChange(removeBookmark(bmState, bm.id));
+            })
+          ];
+    card.append(el('div', { className: 'card-actions' }, actions));
+    return card;
+  }
+
+  function renderBookmarksTab() {
+    const { bookmarks } = getBookmarks();
+    const visible = state.folderFilter
+      ? bookmarks.filter((b) => b.folderId === state.folderFilter)
+      : bookmarks;
+    if (!visible.length) {
+      return [
+        el('div', {
+          className: 'empty',
+          textContent: bookmarks.length ? '這個分類還沒有書籤。' : '還沒有書籤。搜尋後按下方按鈕收藏。'
+        })
+      ];
+    }
+    const openId = getOpenId(visible);
+    return [
+      el(
+        'div',
+        { className: 'stack' },
+        visible.map((bm, i) => renderBookmarkCard(bm, i, bm.id === openId))
+      )
+    ];
+  }
+
+  function renderRow({ id, index, title, sub, side, isOpen, actions }) {
+    const head = btn(`row:${id}`, '', () => toggleEntry(id, isOpen), {
+      className: 'row-head',
+      'aria-expanded': String(isOpen)
+    });
+    head.append(
+      el('span', { textContent: String(index + 1) }),
+      el('span', { className: 'row-title' }, [
+        title,
+        sub ? el('span', { className: 'row-sub', textContent: sub }) : null
+      ]),
+      el('span', { className: 'row-side', textContent: side })
+    );
+    return el('div', { className: 'row' }, [
+      head,
+      isOpen ? el('div', { className: 'row-actions' }, actions) : null
+    ]);
+  }
+
+  function renderHistoryTab() {
+    if (!state.history.length) {
+      return [el('div', { className: 'empty', textContent: '還沒有搜尋紀錄，搜尋後會自動記錄。' })];
+    }
+    const openId = getOpenId(state.history);
+    return state.history.map((h, index) => {
+      const [title, detail] = splitTitle(h.title);
+      const isOpen = h.id === openId;
+      return renderRow({
+        id: h.id,
+        index,
+        title,
+        sub: [detail, isOpen ? h.league : ''].filter(Boolean).join('，'),
+        side: [typeof h.total === 'number' ? `${h.total} 筆` : '', formatWhen(h.ts)]
+          .filter(Boolean)
+          .join('，'),
+        isOpen,
+        actions: [
+          ...searchButtons(h),
+          btn(`keep:${h.id}`, '存為書籤', () => {
+            onBookmarksChange(
+              addBookmark(getBookmarks(), {
+                folderId: DEFAULT_FOLDER_ID,
+                title: h.title,
+                league: h.league,
+                queryId: h.queryId,
+                payload: h.payload
+              })
+            );
+            showToast('已存為書籤');
+          })
+        ]
+      });
+    });
+  }
+
+  function renderStatSearchTab() {
+    const listContainer = el('div', { className: 'stat-results' });
+    const input = el('input', {
+      type: 'text',
+      className: 'stat-input',
+      'data-k': 'stat-query',
+      'aria-label': '搜尋詞綴',
+      placeholder: '輸入中文或英文',
+      value: state.statQuery,
+      onInput: (e) => {
+        state.statQuery = e.target.value;
+        state.openId = undefined;
+        renderResultsList();
+      }
+    });
+
+    function renderResultsList() {
+      const hits = searchStatsBilingual(state.statQuery, state.dictionary, 25).map((hit, i) => ({
+        ...hit,
+        id: String(i)
+      }));
+      if (!hits.length) {
+        listContainer.replaceChildren(
+          el('div', {
+            className: 'empty',
+            textContent: state.statQuery.trim()
+              ? '找不到符合的詞綴。'
+              : '例如「最大生命」或 Lightning。複製英文後可貼到市集篩選。'
+          })
+        );
+        return;
+      }
+      const openId = getOpenId(hits);
+      listContainer.replaceChildren(
+        ...hits.map((hit, index) =>
+          renderRow({
+            id: hit.id,
+            index,
+            title: hit.tw,
+            sub: hit.en,
+            side: hit.type,
+            isOpen: hit.id === openId,
+            actions: [
+              btn(
+                `copy:${hit.id}`,
+                '複製英文',
+                async () => {
+                  await navigator.clipboard.writeText(formatStatForClipboard(hit.en));
+                  showToast('已複製英文詞綴');
+                },
+                { className: 'copy-btn' }
+              )
+            ]
+          })
+        )
+      );
+    }
+
+    renderResultsList();
+    return [input, listContainer];
+  }
+
+  function describeRates() {
+    const r = state.rates;
+    if (!r) return { text: `${state.currentLeague} 匯率載入中`, warn: false };
+    if (r.status === 'ok') {
+      const time = r.fetchedAt ? `，${formatWhen(r.fetchedAt)} 更新` : '';
+      return { text: `${r.league} 匯率${time}${r.stale ? '（已過期）' : ''}`, warn: Boolean(r.stale) };
+    }
+    if (r.status === 'rate_limited') {
+      return {
+        text: `${r.league} 匯率更新太頻繁，請稍後再試${r.stale ? '（沿用舊匯率）' : ''}`,
+        warn: true
+      };
+    }
+    return { text: `${r.league} ${r.status === 'empty' ? '暫無匯率' : '匯率讀取失敗'}`, warn: true };
+  }
+
+  function renderSettingsTab() {
+    const s = state.settings || {};
+    const setting = (label, control) =>
+      el('div', { className: 'setting' }, [el('span', { textContent: label }), control]);
+    const toggle = (key, label) => {
+      const isOn = s[key] !== false;
+      return setting(
+        label,
+        btn(`set:${key}`, '', () => onSettingsChange({ [key]: !isOn }), {
+          className: 'switch',
+          role: 'switch',
+          'aria-label': label,
+          'aria-checked': String(isOn)
+        })
+      );
+    };
+
     const modeSeg = el(
       'div',
       { className: 'seg' },
-      modes.map(([val, label]) =>
-        el('button', {
+      [
+        ['bilingual', '雙顯'],
+        ['zh', '純中'],
+        ['en', '原文']
+      ].map(([val, label]) =>
+        btn(`mode:${val}`, label, () => onSettingsChange({ displayMode: val }), {
           className: s.displayMode === val ? 'active' : '',
-          textContent: label,
-          onClick: () => onSettingsChange({ displayMode: val })
+          'aria-pressed': String(s.displayMode === val)
         })
       )
     );
 
-    const hlBtn = el('button', {
-      className: `pill-btn ${s.highlightEnabled !== false ? 'active' : ''}`,
-      textContent: s.highlightEnabled !== false ? '高亮:開' : '高亮:關',
-      onClick: () => onSettingsChange({ highlightEnabled: !(s.highlightEnabled !== false) })
-    });
-
-    const fxBtn = el('button', {
-      className: `pill-btn ${s.currencyEnabled !== false ? 'active' : ''}`,
-      textContent: s.currencyEnabled !== false ? '匯率:開' : '匯率:關',
-      onClick: () => onSettingsChange({ currencyEnabled: !(s.currencyEnabled !== false) })
-    });
-
     const targetSelect = el(
       'select',
       {
+        'data-k': 'set:target',
+        'aria-label': '換算成',
         onChange: (e) => onSettingsChange({ currencyTarget: e.target.value })
       },
       [
-        ['dual', '雙基準 (Ex/Div)'],
-        ['exalted', '崇高石 (Ex)'],
-        ['divine', '神聖石 (Div)'],
-        ['chaos', '混沌石 (Chaos)']
+        ['dual', '崇高石與神聖石'],
+        ['exalted', '崇高石'],
+        ['divine', '神聖石'],
+        ['chaos', '混沌石']
       ].map(([val, label]) => {
         const opt = el('option', { value: val, textContent: label });
         if ((s.currencyTarget || 'dual') === val) opt.selected = true;
         return opt;
       })
     );
-
-    const r = state.rates;
-    let rateText = `匯率 (${state.currentLeague}): 載入中`;
-    let isWarn = false;
-    if (r) {
-      const timeStr = r.fetchedAt
-        ? new Date(r.fetchedAt).toLocaleTimeString('zh-TW', { hour12: false })
-        : '';
-      if (r.status === 'ok') {
-        rateText = `${r.league} · ${r.stale ? '已過期 ' : ''}${timeStr}`;
-        isWarn = Boolean(r.stale);
-      } else if (r.status === 'rate_limited') {
-        rateText = r.stale ? `${r.league} · 限流退避中 (保留快取)` : `${r.league} · 限流退避中`;
-        isWarn = true;
-      } else if (r.status === 'empty') {
-        rateText = `${r.league} · 暫無通貨行情`;
-        isWarn = true;
-      } else {
-        rateText = `${r.league} · 匯率讀取失敗`;
-        isWarn = true;
-      }
-    }
-
-    const rateRow = el('div', { className: `rate-status ${isWarn ? 'warn' : ''}` }, [
-      el('span', { textContent: rateText }),
-      el('button', {
-        className: 'mini-btn',
-        textContent: '更新匯率',
-        onClick: () => onRefreshRates(state.currentLeague)
-      })
-    ]);
-
-    controlsEl.replaceChildren(
-      el('div', { className: 'ctrl-row' }, [el('span', { textContent: '顯示' }), modeSeg]),
-      el('div', { className: 'ctrl-row' }, [
-        el('span', { textContent: '功能' }),
-        el('div', { className: 'ctrl-pills' }, [hlBtn, fxBtn])
-      ]),
-      el('div', { className: 'ctrl-row' }, [el('span', { textContent: '換算基準' }), targetSelect]),
-      rateRow
-    );
-  }
-
-  function renderTabs() {
-    tabsEl.replaceChildren(
-      ...[
-        ['bookmarks', `書籤 (${state.bookmarks?.bookmarks?.length || 0})`],
-        ['history', `歷史 (${state.history.length})`],
-        ['stats', '詞綴反查']
-      ].map(([key, label]) =>
-        el('button', {
-          className: state.activeTab === key ? 'active' : '',
-          textContent: label,
-          onClick: () => {
-            if (state.activeTab === key) return;
-            state.activeTab = key;
-            renderTabs();
-            renderBody();
-          }
-        })
-      )
-    );
-  }
-
-  function renderBookmarksTab() {
-    const bmState = state.bookmarks || { folders: [], bookmarks: [] };
-    const titleInput = el('input', {
-      type: 'text',
-      className: 'grow',
-      placeholder: '書籤名稱（預設自動摘要）',
-      value: state.bookmarkTitleDraft || state.currentSearch?.title || '',
-      onInput: (e) => {
-        state.bookmarkTitleDraft = e.target.value;
-      }
-    });
-    const folderSelect = el(
-      'select',
-      {},
-      bmState.folders.map((f) => el('option', { value: f.id, textContent: f.name }))
-    );
-
-    const saveCurrentBtn = el('button', {
-      className: 'primary-btn',
-      textContent: '收藏目前搜尋',
-      onClick: () => {
-        if (!state.currentSearch) {
-          showToast('請先在市集執行一次搜尋再收藏');
-          return;
-        }
-        const next = addBookmark(bmState, {
-          folderId: folderSelect.value,
-          title: titleInput.value || state.currentSearch.title,
-          league: state.currentSearch.league,
-          queryId: state.currentSearch.queryId,
-          payload: state.currentSearch.payload
-        });
-        state.bookmarkTitleDraft = '';
-        onBookmarksChange(next);
-        showToast('已加入書籤');
-      }
-    });
-
-    const newFolderInput = el('input', {
-      type: 'text',
-      className: 'grow',
-      placeholder: '新分類夾名稱',
-      value: state.newFolderDraft || '',
-      onInput: (e) => {
-        state.newFolderDraft = e.target.value;
-      }
-    });
-    const addFolderBtn = el('button', {
-      className: 'pill-btn',
-      textContent: '+ 分類',
-      onClick: () => {
-        if (!newFolderInput.value.trim()) return;
-        const name = newFolderInput.value;
-        state.newFolderDraft = '';
-        newFolderInput.value = '';
-        onBookmarksChange(addFolder(bmState, name));
-      }
-    });
 
     const fileInput = el('input', {
       type: 'file',
@@ -517,207 +728,209 @@ export function createShadowDrawer({
       }
     });
 
-    const exportBtn = el('button', {
-      className: 'mini-btn',
-      textContent: '匯出 JSON',
-      onClick: () => {
-        const json = exportUserData(bmState, state.history);
-        const blob = new Blob([json], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = el('a', {
-          href: url,
-          download: `poe2-trade-backup-${new Date().toISOString().slice(0, 10)}.json`
-        });
-        a.click();
-        URL.revokeObjectURL(url);
-      }
-    });
+    const exportData = () => {
+      const json = exportUserData(getBookmarks(), state.history);
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      el('a', {
+        href: url,
+        download: `poe2-trade-backup-${new Date().toISOString().slice(0, 10)}.json`
+      }).click();
+      URL.revokeObjectURL(url);
+    };
 
-    const importBtn = el('button', {
-      className: 'mini-btn',
-      textContent: '匯入 JSON',
-      onClick: () => fileInput.click()
-    });
-
-    const folderNodes = bmState.folders.map((folder) => {
-      const items = bmState.bookmarks.filter((b) => b.folderId === folder.id);
-      const head = el(
-        'div',
-        {
-          className: 'folder-head',
-          onClick: () => onBookmarksChange(toggleFolderCollapsed(bmState, folder.id))
-        },
-        [
-          el('span', { textContent: `${folder.collapsed ? '▸' : '▾'} ${folder.name} (${items.length})` }),
-          folder.id !== DEFAULT_FOLDER_ID
-            ? el('button', {
-                className: 'mini-btn danger',
-                textContent: '刪夾',
-                onClick: (ev) => {
-                  ev.stopPropagation();
-                  onBookmarksChange(removeFolder(bmState, folder.id));
-                }
-              })
-            : null
-        ]
-      );
-
-      const children = [head];
-      if (!folder.collapsed) {
-        for (const bm of items) {
-          const moveSel = el(
-            'select',
-            {
-              onChange: (ev) => onBookmarksChange(moveBookmark(bmState, bm.id, ev.target.value))
-            },
-            bmState.folders.map((f) => {
-              const o = el('option', { value: f.id, textContent: f.name });
-              if (f.id === bm.folderId) o.selected = true;
-              return o;
-            })
-          );
-          children.push(
-            el('div', { className: 'card' }, [
-              el('div', { className: 'card-title', textContent: bm.title }),
-              el('div', {
-                className: 'card-meta',
-                textContent: `${bm.league}${bm.payload ? '' : ' · 僅連結'}`
-              }),
-              el('div', { className: 'card-actions' }, [
-                ...searchButtons(bm, '目前賽季重播'),
-                moveSel,
-                el('button', {
-                  className: 'mini-btn danger',
-                  textContent: '刪除',
-                  onClick: () => onBookmarksChange(removeBookmark(bmState, bm.id))
-                })
-              ])
-            ])
-          );
-        }
-      }
-      return el('div', { className: 'folder' }, children);
-    });
-
-    return el('div', {}, [
-      el('div', { className: 'section-actions' }, [titleInput, folderSelect, saveCurrentBtn]),
-      el('div', { className: 'section-actions' }, [newFolderInput, addFolderBtn, exportBtn, importBtn, fileInput]),
-      ...folderNodes
-    ]);
-  }
-
-  function renderHistoryTab() {
-    const clearBtn = el('button', {
-      className: 'mini-btn danger',
-      textContent: '清空紀錄',
-      onClick: () => onClearHistory()
-    });
-
-    if (!state.history.length) {
-      return el('div', {}, [
-        el('div', { className: 'section-actions' }, [clearBtn]),
-        el('div', { className: 'empty', textContent: '尚無搜尋紀錄，搜尋一次後將自動記錄。' })
-      ]);
-    }
-
-    const cards = state.history.map((h) => {
-      const bmState = state.bookmarks || { folders: [], bookmarks: [] };
-      const timeStr = new Date(h.ts).toLocaleString('zh-TW', { hour12: false });
-      return el('div', { className: 'card' }, [
-        el('div', { className: 'card-title', textContent: h.title }),
-        el('div', {
-          className: 'card-meta',
-          textContent: `${h.league}${h.total !== null ? ` · ${h.total} 筆` : ''} · ${timeStr}`
+    const rate = describeRates();
+    return [
+      setting('顯示', modeSeg),
+      toggle('highlightEnabled', '命中高亮'),
+      toggle('currencyEnabled', '匯率換算'),
+      setting('換算成', targetSelect),
+      el('div', { className: 'links' }, [
+        btn('refresh-rates', '更新匯率', () => onRefreshRates(state.currentLeague), {
+          className: 'refresh-rates'
         }),
-        el('div', { className: 'card-actions' }, [
-          ...searchButtons(h, '重播搜尋'),
-          el('button', {
-            className: 'mini-btn',
-            textContent: '存為書籤',
-            onClick: () => {
-              onBookmarksChange(
-                addBookmark(bmState, {
-                  folderId: DEFAULT_FOLDER_ID,
-                  title: h.title,
-                  league: h.league,
-                  queryId: h.queryId,
-                  payload: h.payload
-                })
-              );
-              showToast('已轉存至常用裝備書籤');
+        btn('export', '匯出備份', exportData),
+        btn('import', '匯入備份', () => fileInput.click()),
+        btn(
+          'clear-history',
+          state.confirmClear ? '確定清空歷史？' : '清空歷史',
+          () => {
+            state.confirmClear = !state.confirmClear;
+            if (!state.confirmClear) {
+              onClearHistory();
+              showToast('已清空歷史');
             }
-          })
-        ])
-      ]);
-    });
-
-    return el('div', {}, [el('div', { className: 'section-actions' }, [clearBtn]), ...cards]);
-  }
-
-  function renderStatSearchTab() {
-    const input = el('input', {
-      type: 'text',
-      className: 'grow',
-      placeholder: '輸入中文或英文詞綴（例：最大生命、Lightning）',
-      value: state.statQuery,
-      onInput: (e) => {
-        state.statQuery = e.target.value;
-        renderResultsList();
-      }
-    });
-
-    const listContainer = el('div', { className: 'stat-results' });
-
-    function renderResultsList() {
-      listContainer.replaceChildren();
-      const hits = searchStatsBilingual(state.statQuery, state.dictionary, 25);
-      if (!state.statQuery.trim()) {
-        listContainer.appendChild(
-          el('div', {
-            className: 'empty',
-            textContent: '輸入關鍵字即時反查繁中／英文詞綴，點擊可複製英文供市集篩選貼上。'
-          })
-        );
-        return;
-      }
-      if (hits.length === 0) {
-        listContainer.appendChild(el('div', { className: 'empty', textContent: '找不到符合詞綴' }));
-        return;
-      }
-      for (const hit of hits) {
-        listContainer.appendChild(
-          el('div', { className: 'card' }, [
-            el('div', { className: 'card-title', textContent: hit.tw }),
-            el('div', { className: 'card-meta', textContent: `[${hit.type}] ${hit.en}` }),
-            el('div', { className: 'card-actions' }, [
-              el('button', {
-                className: 'mini-btn',
-                textContent: '複製英文詞綴',
-                onClick: async () => {
-                  await navigator.clipboard.writeText(formatStatForClipboard(hit.en));
-                  showToast('已複製英文詞綴');
-                }
-              })
-            ])
-          ])
-        );
-      }
-    }
-
-    renderResultsList();
-    return el('div', {}, [el('div', { className: 'section-actions' }, [input]), listContainer]);
+            renderBody();
+          },
+          { className: 'clear-history' }
+        ),
+        fileInput
+      ]),
+      el('p', { className: `rate-status ${rate.warn ? 'warn' : ''}`, textContent: rate.text })
+    ];
   }
 
   function renderBody() {
     const prevScrollTop = bodyEl.scrollTop;
-    const content =
-      state.activeTab === 'bookmarks'
-        ? renderBookmarksTab()
-        : state.activeTab === 'history'
-          ? renderHistoryTab()
-          : renderStatSearchTab();
-    bodyEl.replaceChildren(content);
+    const render = {
+      bookmarks: renderBookmarksTab,
+      history: renderHistoryTab,
+      stats: renderStatSearchTab,
+      settings: renderSettingsTab
+    }[state.activeTab];
+    swap(bodyEl, render());
     bodyEl.scrollTop = prevScrollTop;
+  }
+
+  function renderFolderBar() {
+    const bmState = getBookmarks();
+    if (state.addingFolder) {
+      const input = el('input', {
+        type: 'text',
+        'data-k': 'folder-name',
+        'aria-label': '分類名稱',
+        placeholder: '分類名稱',
+        value: state.newFolderDraft,
+        onInput: (e) => {
+          state.newFolderDraft = e.target.value;
+        }
+      });
+      const close = () => {
+        state.addingFolder = false;
+        state.newFolderDraft = '';
+        renderFoot();
+      };
+      return el(
+        'form',
+        {
+          className: 'folders',
+          style: 'margin: 0',
+          onSubmit: (e) => {
+            e.preventDefault();
+            const name = state.newFolderDraft;
+            if (!name.trim()) return;
+            close();
+            onBookmarksChange(addFolder(bmState, name));
+          }
+        },
+        [input, el('button', { type: 'submit', textContent: '新增' }), btn('folder-cancel', '取消', close)]
+      );
+    }
+
+    const setFilter = (id) => {
+      state.folderFilter = id;
+      state.openId = undefined;
+      state.movingId = null;
+      renderBody();
+      renderFoot();
+    };
+    const canRemove = state.folderFilter && state.folderFilter !== DEFAULT_FOLDER_ID;
+    return el('div', { className: 'folders' }, [
+      btn('filter:all', '全部', () => setFilter(null), {
+        className: `pick ${state.folderFilter ? '' : 'active'}`,
+        'aria-pressed': String(!state.folderFilter)
+      }),
+      ...folderPicks('filter', state.folderFilter, setFilter),
+      canRemove
+        ? btn(
+            'folder-remove',
+            '刪除分類',
+            () => {
+              const id = state.folderFilter;
+              setFilter(null);
+              onBookmarksChange(removeFolder(bmState, id));
+              showToast('已刪除分類，書籤移到「常用裝備」');
+            },
+            { className: 'push' }
+          )
+        : null,
+      btn(
+        'folder-add',
+        '新增分類',
+        () => {
+          state.addingFolder = true;
+          renderFoot();
+          footEl.querySelector('[data-k="folder-name"]').focus();
+        },
+        { className: canRemove ? 'add-folder' : 'add-folder push' }
+      )
+    ]);
+  }
+
+  function startSaving() {
+    if (!state.currentSearch) {
+      showToast('請先在市集執行一次搜尋再收藏');
+      return;
+    }
+    state.saving = true;
+    state.saveFolderId = state.folderFilter || DEFAULT_FOLDER_ID;
+    if (state.activeTab === 'bookmarks') renderFoot();
+    else selectTab('bookmarks');
+    footEl.querySelector('[data-k="save-name"]').focus();
+  }
+
+  function renderSaveForm() {
+    const close = () => {
+      state.saving = false;
+      state.bookmarkTitleDraft = '';
+      renderFoot();
+    };
+    return el(
+      'form',
+      {
+        className: 'save-form',
+        onSubmit: (e) => {
+          e.preventDefault();
+          const { title, league, queryId, payload } = state.currentSearch;
+          const next = addBookmark(getBookmarks(), {
+            folderId: state.saveFolderId,
+            title: state.bookmarkTitleDraft.trim() || title,
+            league,
+            queryId,
+            payload
+          });
+          state.folderFilter = null;
+          state.openId = undefined;
+          bodyEl.scrollTop = 0;
+          close();
+          onBookmarksChange(next);
+          showToast('已加入書籤');
+        }
+      },
+      [
+        el('input', {
+          type: 'text',
+          'data-k': 'save-name',
+          'aria-label': '書籤名稱',
+          placeholder: state.currentSearch?.title || '書籤名稱',
+          value: state.bookmarkTitleDraft,
+          onInput: (e) => {
+            state.bookmarkTitleDraft = e.target.value;
+          }
+        }),
+        el(
+          'div',
+          { className: 'save-folders' },
+          folderPicks('save', state.saveFolderId, (id) => {
+            state.saveFolderId = id;
+            renderFoot();
+          })
+        ),
+        el('div', { className: 'save-actions' }, [
+          el('button', { type: 'submit', textContent: '儲存' }),
+          btn('save-cancel', '取消', close)
+        ])
+      ]
+    );
+  }
+
+  function renderFoot() {
+    const saveBtn = btn('save', '收藏目前搜尋', startSaving, { className: 'primary-btn' });
+    saveBtn.append(icon(18, 'M12 4v16M4 12h16'));
+    const onBookmarks = state.activeTab === 'bookmarks';
+    swap(footEl, [
+      onBookmarks ? renderFolderBar() : null,
+      onBookmarks && state.saving ? renderSaveForm() : saveBtn
+    ]);
   }
 
   const backdropEl = el('div', {
@@ -726,31 +939,31 @@ export function createShadowDrawer({
   });
 
   const tabBtnEl = el('button', {
+    type: 'button',
     className: 'toggle-tab',
-    textContent: 'PoE2 繁中助手',
+    textContent: '助手',
+    title: 'PoE2 繁中助手',
+    'aria-expanded': 'false',
     onClick: () => setDrawerOpen(!state.open)
   });
 
-  const drawerHeader = el('div', { className: 'header' }, [
-    el('span', { className: 'brand', textContent: 'PoE2 Trade 繁中助手' }),
-    el('button', {
-      className: 'close-btn',
-      textContent: '✕',
-      onClick: () => setDrawerOpen(false)
-    })
-  ]);
-
-  const controlsEl = el('div', { className: 'controls' });
   const tabsEl = el('div', { className: 'tabs' });
-  const toastSlotEl = el('div', { className: 'toast-slot' });
+  const closeBtnEl = el(
+    'button',
+    { type: 'button', className: 'close-btn', 'aria-label': '收合', onClick: () => setDrawerOpen(false) },
+    [icon(16, 'M6 6l12 12M18 6L6 18')]
+  );
+  const headEl = el('div', { className: 'head' });
+  const toastSlotEl = el('div', { className: 'toast-slot', role: 'status' });
   const bodyEl = el('div', { className: 'body' });
+  const footEl = el('div', { className: 'foot', style: 'flex: none; display: flex; flex-direction: column' });
 
-  const drawerEl = el('aside', { className: 'drawer' }, [
-    drawerHeader,
-    controlsEl,
-    tabsEl,
+  const drawerEl = el('aside', { className: 'drawer', 'aria-label': 'PoE2 繁中助手' }, [
+    el('nav', { className: 'nav', 'aria-label': '助手分頁' }, [tabsEl, closeBtnEl]),
+    headEl,
+    bodyEl,
     toastSlotEl,
-    bodyEl
+    footEl
   ]);
 
   shadow.appendChild(el('style', { textContent: DRAWER_CSS }));
@@ -768,28 +981,32 @@ export function createShadowDrawer({
     mount() {
       if (!host.isConnected && doc.body) {
         doc.body.appendChild(host);
-        renderControls();
         renderTabs();
         renderBody();
+        renderFoot();
       }
     },
     update(patch) {
       const prevSearchId = state.currentSearch?.queryId;
-      const shouldUpdateControls =
-        'settings' in patch || 'rates' in patch || 'currentLeague' in patch;
-      const shouldUpdateTabs = 'bookmarks' in patch || 'history' in patch;
-      const shouldUpdateBody =
-        (state.activeTab === 'bookmarks' &&
-          ('bookmarks' in patch ||
-            ('currentSearch' in patch && patch.currentSearch?.queryId !== prevSearchId))) ||
-        (state.activeTab === 'history' && 'history' in patch) ||
-        (state.activeTab === 'stats' && 'dictionary' in patch && !state.statQuery);
-
       Object.assign(state, patch);
 
-      if (shouldUpdateControls) renderControls();
-      if (shouldUpdateTabs) renderTabs();
+      const shouldUpdateBody = {
+        bookmarks: 'bookmarks' in patch,
+        history: 'history' in patch,
+        stats: 'dictionary' in patch && !state.statQuery,
+        settings: 'settings' in patch || 'rates' in patch || 'currentLeague' in patch
+      }[state.activeTab];
+
+      if ('bookmarks' in patch) {
+        const hasFolder = (id) => state.bookmarks.folders.some((f) => f.id === id);
+        if (!hasFolder(state.folderFilter)) state.folderFilter = null;
+        if (!hasFolder(state.saveFolderId)) state.saveFolderId = DEFAULT_FOLDER_ID;
+      }
+      if ('bookmarks' in patch || 'history' in patch) renderTabs();
       if (shouldUpdateBody) renderBody();
+      if ('bookmarks' in patch || (state.saving && state.currentSearch?.queryId !== prevSearchId)) {
+        renderFoot();
+      }
     },
     notify: showToast
   };

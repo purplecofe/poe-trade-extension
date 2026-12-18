@@ -8,6 +8,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const FIXTURES_DIR = path.join(ROOT, 'tests', 'fixtures');
 const SCREENSHOT_DIR =
+  process.env.E2E_SCREENSHOT_DIR ||
   '/Users/kai.huang/.gemini/antigravity/brain/d4d97575-b021-4d85-895a-496cc0d8400f/scratch/e2e-screenshots';
 
 function buildMockTradeHtml() {
@@ -516,7 +517,8 @@ async function main() {
       const cards = host.shadowRoot.querySelectorAll('.card').length;
       const modsTranslated = document.querySelectorAll('.poe2zh-mod-zh').length;
       const eqBadges = document.querySelectorAll('.poe2zh-price-eq').length;
-      const rateText = host.shadowRoot.querySelector('.rate-status span')?.textContent || '';
+      host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+      const rateText = host.shadowRoot.querySelector('.rate-status')?.textContent || '';
       host.shadowRoot.querySelector('.primary-btn').click();
       const toast = host.shadowRoot.querySelector('.toast')?.textContent || '';
       return { cards, modsTranslated, eqBadges, rateText, bookmarkClickToast: toast };
@@ -963,6 +965,7 @@ async function main() {
         if (!host.shadowRoot.querySelector('.drawer.open')) {
           host.shadowRoot.querySelector('.toggle-tab').click();
         }
+        host.shadowRoot.querySelectorAll('.tabs button')[3].click();
         const btns = Array.from(host.shadowRoot.querySelectorAll('.seg button'));
         btns.find((b) => b.textContent === btnLabel)?.click();
       }, label);
@@ -1132,7 +1135,7 @@ async function main() {
     await page.waitForTimeout(600);
     const afterPushStandard = await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      const rateText = host.shadowRoot.querySelector('.rate-status span')?.textContent || '';
+      const rateText = host.shadowRoot.querySelector('.rate-status')?.textContent || '';
       return { url: location.pathname, rateText };
     });
     report.afterPushStandard = afterPushStandard;
@@ -1150,22 +1153,21 @@ async function main() {
     const reqBefore429 = poeNinjaRequestCount;
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      const btns = Array.from(host.shadowRoot.querySelectorAll('.rate-status button'));
-      btns[0]?.click();
+      host.shadowRoot.querySelector('.refresh-rates').click();
     });
     await page.waitForTimeout(400);
     const reqAfterFirst429 = poeNinjaRequestCount;
     const rateStatus429 = await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
       return {
-        text: host.shadowRoot.querySelector('.rate-status span')?.textContent,
+        text: host.shadowRoot.querySelector('.rate-status')?.textContent,
         badgeClass: document.querySelector('.poe2zh-price-eq')?.className || ''
       };
     });
     // Click refresh again immediately; backoff should block network request
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelector('.rate-status button')?.click();
+      host.shadowRoot.querySelector('.refresh-rates').click();
     });
     await page.waitForTimeout(300);
     const reqAfterSecondClick = poeNinjaRequestCount;
@@ -1207,8 +1209,8 @@ async function main() {
       input.value = '最大生命';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await new Promise((r) => setTimeout(r, 100));
-      const copyBtn = sr.querySelector('.stat-results .mini-btn');
-      const firstCopiedResult = sr.querySelector('.stat-results .card-meta')?.textContent || '';
+      const copyBtn = sr.querySelector('.stat-results .copy-btn');
+      const firstCopiedResult = sr.querySelector('.stat-results .row-sub')?.textContent || '';
       if (copyBtn) copyBtn.click(); // Triggers toast!
       await new Promise((r) => setTimeout(r, 150));
       const inputAfterCopy = sr.querySelector('input[type="text"]');
@@ -1245,11 +1247,12 @@ async function main() {
       input.value = '火焰傷害';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await new Promise((r) => setTimeout(r, 100));
-      const cards = Array.from(sr.querySelectorAll('.stat-results .card'));
-      const multiCard = cards.find((c) => c.querySelector('.card-meta')?.textContent.includes('#'));
+      const cards = Array.from(sr.querySelectorAll('.stat-results .row'));
+      const multiCard = cards.find((c) => c.querySelector('.row-sub')?.textContent.includes('#'));
       if (!multiCard) return null;
-      const rawEn = multiCard.querySelector('.card-meta').textContent;
-      multiCard.querySelector('.mini-btn').click();
+      const rawEn = multiCard.querySelector('.row-sub').textContent;
+      if (!multiCard.querySelector('.copy-btn')) multiCard.querySelector('.row-head').click();
+      sr.querySelector('.stat-results .copy-btn').click();
       await new Promise((r) => setTimeout(r, 100));
       const clip = await navigator.clipboard.readText();
       return { rawEn, copied: clip };
@@ -1277,20 +1280,53 @@ async function main() {
     const bookmarkFlow = await page.evaluate(async () => {
       const host = document.getElementById('poe2zh-drawer-host');
       const sr = host.shadowRoot;
-      const inputs = sr.querySelectorAll('input[type="text"]');
-      inputs[0].value = '我的高血搜尋';
-      inputs[1].value = '防具分類';
-      sr.querySelectorAll('.pill-btn').forEach((b) => {
-        if (b.textContent.includes('+ 分類')) b.click();
-      });
-      await new Promise((r) => setTimeout(r, 150));
-      sr.querySelector('.primary-btn').click();
-      await new Promise((r) => setTimeout(r, 200));
-      return {
-        folders: Array.from(sr.querySelectorAll('.folder-head span')).map((s) => s.textContent),
-        bookmarks: Array.from(sr.querySelectorAll('.card-title')).map((c) => c.textContent)
+      const type = (selector, value) => {
+        const input = sr.querySelector(selector);
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       };
+      sr.querySelector('.add-folder').click();
+      type('.folders input', '防具分類');
+      sr.querySelector('.folders [type="submit"]').click();
+      await new Promise((r) => setTimeout(r, 150));
+      for (const name of ['守護者巨盔 · 最大生命', '我的高血搜尋']) {
+        sr.querySelector('.primary-btn').click();
+        type('.save-form input', name);
+        Array.from(sr.querySelectorAll('.save-folders button')).at(-1).click();
+        sr.querySelector('.save-form [type="submit"]').click();
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      const read = () => ({
+        folders: Array.from(sr.querySelectorAll('.folders .pick')).map((n) => n.textContent),
+        bookmarks: Array.from(sr.querySelectorAll('.card-title')).map((n) => n.textContent),
+        meta: sr.querySelector('.card-meta')?.textContent,
+        count: sr.querySelector('.count').textContent
+      });
+      const saved = read();
+      const action = (label) =>
+        Array.from(sr.querySelectorAll('.card-actions button')).find((b) => b.textContent === label).click();
+      action('移動');
+      action('常用裝備');
+      await new Promise((r) => setTimeout(r, 200));
+      const moved = read();
+      Array.from(sr.querySelectorAll('.folders .pick')).at(-1).click();
+      return { saved, moved, filtered: read().bookmarks };
     });
+    const { saved, moved, filtered } = bookmarkFlow;
+    if (
+      saved.bookmarks.join() !== '我的高血搜尋,守護者巨盔' ||
+      saved.count !== '2' ||
+      !saved.meta.startsWith('防具分類') ||
+      !moved.meta.startsWith('常用裝備') ||
+      filtered.join() !== '守護者巨盔'
+    ) {
+      findings.push({
+        id: 'BOOKMARK-CARDS',
+        severity: 'High',
+        area: 'Bookmark cards save / move / filter',
+        detail: JSON.stringify(bookmarkFlow)
+      });
+    }
     report.bookmarkFlow = bookmarkFlow;
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-drawer-bookmarks.png') });
 
@@ -1298,8 +1334,8 @@ async function main() {
     replayForce429 = true;
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      const btns = Array.from(host.shadowRoot.querySelectorAll('.card .mini-btn'));
-      btns.find((b) => b.textContent === '目前賽季重播')?.click();
+      const btns = Array.from(host.shadowRoot.querySelectorAll('.card-actions button'));
+      btns.find((b) => b.textContent === '重播')?.click();
     });
     await page.waitForTimeout(400);
     const replay429Toast = await page.evaluate(() => {
@@ -1361,15 +1397,17 @@ async function main() {
     // Test Clear History persistence across reload
     await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      host.shadowRoot.querySelectorAll('.tabs button')[1].click();
-      host.shadowRoot.querySelector('.mini-btn.danger')?.click();
+      host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+      host.shadowRoot.querySelector('.clear-history').click();
+      host.shadowRoot.querySelector('.clear-history').click();
     });
     await page.waitForTimeout(300);
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
     const historyAfterReload = await page.evaluate(() => {
       const host = document.getElementById('poe2zh-drawer-host');
-      return host.shadowRoot.querySelectorAll('.tabs button')[1].textContent;
+      host.shadowRoot.querySelectorAll('.tabs button')[1].click();
+      return host.shadowRoot.querySelector('.count').textContent;
     });
     report.historyAfterReload = historyAfterReload;
 

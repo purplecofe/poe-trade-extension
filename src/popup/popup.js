@@ -3,7 +3,9 @@ import { RUNTIME_TYPES } from '../core/protocol.js';
 function renderSettings(settings) {
   const modeButtons = document.querySelectorAll('#mode-group button');
   for (const btn of modeButtons) {
-    btn.classList.toggle('active', btn.dataset.mode === settings.displayMode);
+    const isActive = btn.dataset.mode === settings.displayMode;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
   }
   document.getElementById('toggle-hl').checked = settings.highlightEnabled !== false;
   document.getElementById('toggle-fx').checked = settings.currencyEnabled !== false;
@@ -27,7 +29,7 @@ async function main() {
   const initRes = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_POPUP_STATE });
   if (initRes?.ok) {
     renderSettings(initRes.settings);
-    versionEl.textContent = `v${initRes.dictVersion || '-'} (${initRes.statsCount})`;
+    versionEl.textContent = `詞庫 ${initRes.dictVersion || '-'}`;
   } else {
     statusEl.textContent = '無法讀取擴充設定';
   }
@@ -54,7 +56,7 @@ async function main() {
     statusEl.textContent = '正在更新官方詞庫...';
     const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.REFRESH_DICTIONARY });
     if (res?.ok) {
-      versionEl.textContent = `v${res.info.version} (${res.info.statsCount})`;
+      versionEl.textContent = `詞庫 ${res.info.version}`;
       statusEl.textContent = `詞庫已更新（${res.info.statsCount} 條詞綴）`;
     } else {
       statusEl.textContent = res?.error || '更新失敗';
