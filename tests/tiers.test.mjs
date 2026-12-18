@@ -4,10 +4,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  formatCategoryGroupLabel,
   formatTierOptionLabel,
   getTierFilterUpdate,
   getTiersByStatId,
+  lookupStatTierGroups,
   lookupStatTiers,
+  resolveCategoryFilter,
   resolveCategoryId
 } from '../src/core/tiers.js';
 import { stripPoeMarkup } from '../src/core/translator.js';
@@ -29,6 +32,119 @@ test('resolveCategoryId maps concrete categories and returns null for Any or agg
   assert.equal(resolveCategoryId('Any', dict), null);
   assert.equal(resolveCategoryId('Any Armour', dict), null);
   assert.equal(resolveCategoryId('Any Weapon', dict), null);
+});
+
+test('resolveCategoryFilter handles Any, concrete, aggregate, and tierless categories', () => {
+  assert.equal(resolveCategoryFilter('', dict), null);
+  assert.equal(resolveCategoryFilter('Any', dict), null);
+  assert.deepEqual(resolveCategoryFilter('Body Armour', dict), ['armour.chest']);
+
+  const shields = resolveCategoryFilter('Any Shield', dict);
+  assert.deepEqual(shields, [
+    'armour.towershield',
+    'armour.targe',
+    'armour.crestshield',
+    'armour.buckler'
+  ]);
+
+  const armours = resolveCategoryFilter('Any Armour', dict);
+  assert.ok(Array.isArray(armours) && armours.includes('armour.chest') && armours.includes('armour.helmet'));
+
+  const weapons = resolveCategoryFilter('Any Weapon', dict);
+  assert.ok(Array.isArray(weapons) && weapons.includes('weapon.bow') && weapons.includes('weapon.wand'));
+
+  assert.deepEqual(resolveCategoryFilter('Any Gem', dict), []);
+  assert.deepEqual(resolveCategoryFilter('Any Currency', dict), []);
+});
+
+test('lookupStatTierGroups groups identical profiles and respects category filters', () => {
+  // Single-category mod works with null categoryFilter
+  const flaskRec = lookupStatTierGroups('#% increased Flask Life Recovery rate', null, dict);
+  assert.equal(flaskRec?.groups.length, 1);
+  assert.deepEqual(flaskRec.groups[0].categories, ['accessory.belt']);
+
+  // Multi-category mod sharing a single profile stays 1 group
+  const physPct = lookupStatTierGroups('#% increased Physical Damage', null, dict);
+  assert.equal(physPct?.groups.length, 1);
+  assert.ok(physPct.groups[0].categories.length > 1);
+
+  // Multi-profile mod splits into distinct groups when unfiltered
+  const lifeAll = lookupStatTierGroups('+# to maximum Life', null, dict);
+  assert.ok(lifeAll && lifeAll.groups.length > 1);
+  const chestGroup = lifeAll.groups.find((g) => g.categories.includes('armour.chest'));
+  assert.ok(chestGroup);
+  assert.deepEqual(chestGroup.tiers.slice(0, 2).map((t) => [t.t, t.min, t.max]), [
+    [1, 225, 250],
+    [2, 200, 224]
+  ]);
+
+  // Concrete category narrows to 1 group
+  const lifeRing = lookupStatTierGroups('+# to maximum Life', ['accessory.ring'], dict);
+  assert.equal(lifeRing?.groups.length, 1);
+  assert.deepEqual(lifeRing.groups[0].categories, ['accessory.ring']);
+
+  // Aggregate category narrows to subset
+  const lifeShield = lookupStatTierGroups(
+    '+# to maximum Life',
+    resolveCategoryFilter('Any Shield', dict),
+    dict
+  );
+  assert.ok(lifeShield && lifeShield.groups.length >= 1);
+  assert.ok(lifeShield.groups.every((g) => g.categories.every((c) => c.startsWith('armour.'))));
+
+  // Empty filter array yields null
+  assert.equal(lookupStatTierGroups('+# to maximum Life', [], dict), null);
+});
+
+test('formatCategoryGroupLabel folds common sets, translates zh/en, and truncates > 3 labels', () => {
+  assert.equal(
+    formatCategoryGroupLabel(
+      ['armour.towershield', 'armour.targe', 'armour.crestshield', 'armour.buckler'],
+      dict,
+      'bilingual'
+    ),
+    '盾牌'
+  );
+  assert.equal(
+    formatCategoryGroupLabel(
+      ['armour.towershield', 'armour.targe', 'armour.crestshield', 'armour.buckler'],
+      dict,
+      'en'
+    ),
+    'Shields'
+  );
+  assert.equal(
+    formatCategoryGroupLabel(
+      [
+        'weapon.claw',
+        'weapon.dagger',
+        'weapon.onesword',
+        'weapon.oneaxe',
+        'weapon.onemace',
+        'weapon.spear',
+        'weapon.flail'
+      ],
+      dict,
+      'bilingual'
+    ),
+    '單手近戰'
+  );
+  assert.equal(
+    formatCategoryGroupLabel(
+      ['armour.helmet', 'armour.chest', 'armour.gloves', 'armour.boots'],
+      dict,
+      'bilingual'
+    ),
+    '頭盔 / 胸甲 / 手套 等4類'
+  );
+  assert.equal(
+    formatCategoryGroupLabel(
+      ['armour.helmet', 'armour.chest', 'armour.gloves', 'armour.boots'],
+      dict,
+      'en'
+    ),
+    'Helmet / Body Armour / Gloves +1'
+  );
 });
 
 test('lookupStatTiers returns slot-specific T1/T2 ranges for maximum Life', () => {
@@ -221,6 +337,7 @@ function createTierDomHarness() {
         return this.tagName === 'SPAN' && this.parentNode?.classes.has('filter-title-clickable');
       }
       if (sel.startsWith('.')) return this.classes.has(sel.slice(1));
+      if (/^[a-z]+$/i.test(sel)) return this.tagName === sel.toUpperCase();
       return false;
     }
     querySelectorAll(selector) {
@@ -287,54 +404,83 @@ function createTierDomHarness() {
   };
 }
 
-test('patchStatFilterTiers hides when Any, shows slot tiers when selected, skips pseudo, and writes min only', () => {
+test('patchStatFilterTiers shows flat or optgroup tiers by stat availability, narrows on category, clears on tierless categories, and writes min only', () => {
   const { doc, root, addFilter } = createTierDomHarness();
   const cat = addFilter('Item Category', { singleText: 'Any', hasInputs: false });
   const life = addFilter('+# to maximum Life', { mutateType: 'explicit' });
+  const physPct = addFilter('#% increased Physical Damage', { mutateType: 'explicit' });
   const pseudoRes = addFilter('+#% total to Fire Resistance', { mutateType: 'pseudo' });
 
   // Simulate dom-patcher translation in bilingual mode before patching tiers
   patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
   patchInputPlaceholders(root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict);
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
 
-  // Hidden when category is Any
-  assert.equal(root.querySelectorAll('.poe2zh-tier-select').length, 0);
+  // When Any: multi-profile stat uses <optgroup>, single-profile stat is flat <option>, pseudo skipped
+  const lifeSelect = life.row.querySelector('.poe2zh-tier-select');
+  const physSelect = physPct.row.querySelector('.poe2zh-tier-select');
+  assert.ok(lifeSelect);
+  assert.ok(physSelect);
+  assert.equal(pseudoRes.row.querySelector('.poe2zh-tier-select'), null);
+  assert.ok(lifeSelect.querySelectorAll('optgroup').length > 1);
+  assert.equal(physSelect.querySelectorAll('optgroup').length, 0);
+  assert.ok(physSelect.querySelectorAll('option').length > 1);
 
-  // Select Body Armour -> explicit Life gets Chest tiers, pseudo Fire Res stays untouched
+  // Pick a grouped option under Ring (or chest) when Item Category is Any -> fills min only
+  const lifeOpts = lifeSelect.querySelectorAll('option');
+  const chestT1Opt = lifeOpts.find((o) => o.value.includes('|armour.chest|0'));
+  assert.ok(chestT1Opt);
+  assert.equal(chestT1Opt.textContent, 'T1 (225-250)');
+  lifeSelect.value = chestT1Opt.value;
+  assert.equal(applyTierSelectChange(lifeSelect, dict), true);
+  assert.equal(life.minInput.value, '225');
+  assert.deepEqual(life.minInput.events, ['input', 'change']);
+
+  // Select Body Armour -> explicit Life narrows to flat Chest tiers without optgroup
   cat.single.textContent = 'Body Armour';
   cat.single.removeAttribute('data-poe2zh-ui-src');
   patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict);
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
 
-  const selects = root.querySelectorAll('.poe2zh-tier-select');
-  assert.equal(selects.length, 1);
-  assert.equal(pseudoRes.row.querySelector('.poe2zh-tier-select'), null);
-  assert.equal(selects[0].children[1].textContent, 'T1 (225-250)');
-  assert.equal(selects[0].children[2].textContent, 'T2 (200-224)');
+  assert.equal(lifeSelect.querySelectorAll('optgroup').length, 0);
+  assert.equal(lifeSelect.children[1].textContent, 'T1 (225-250)');
+  assert.equal(lifeSelect.children[2].textContent, 'T2 (200-224)');
+  // Physical % is weapon-only, so selecting Body Armour removes its tier select
+  assert.equal(physPct.row.querySelector('.poe2zh-tier-select'), null);
 
   // Choose T2 -> fills min=200 only, keeps max untouched
   life.maxInput.value = '999';
-  selects[0].value = '1';
-  assert.equal(applyTierSelectChange(selects[0], dict), true);
+  lifeSelect.value = '1';
+  assert.equal(applyTierSelectChange(lifeSelect, dict), true);
   assert.equal(life.minInput.value, '200');
   assert.equal(life.maxInput.value, '999');
-  assert.deepEqual(life.minInput.events, ['input', 'change']);
-  assert.deepEqual(life.maxInput.events, []);
 
   // Switch category to Ring -> updates dropdown options to Ring tiers
   cat.single.textContent = 'Ring';
   cat.single.removeAttribute('data-poe2zh-ui-src');
   patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict);
-  assert.equal(selects[0].children[1].textContent, 'T1 (120-139)');
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  assert.equal(lifeSelect.children[1].textContent, 'T1 (120-139)');
 
-  // Switch back to Any -> removes tier select
+  // Switch to tierless category (Any Gem) -> removes all tier selects
+  cat.single.textContent = 'Any Gem';
+  cat.single.removeAttribute('data-poe2zh-ui-src');
+  patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  assert.equal(root.querySelectorAll('.poe2zh-tier-select').length, 0);
+
+  // Switch back to Any -> restores grouped select, and selecting "" clears minInput
   cat.single.textContent = 'Any';
   cat.single.removeAttribute('data-poe2zh-ui-src');
   patchUiLabels(doc, root, dict, { displayMode: 'bilingual' });
-  patchStatFilterTiers(doc, root, dict);
-  assert.equal(root.querySelectorAll('.poe2zh-tier-select').length, 0);
+  patchStatFilterTiers(doc, root, dict, { displayMode: 'bilingual' });
+  const restoredLifeSelect = life.row.querySelector('.poe2zh-tier-select');
+  assert.ok(restoredLifeSelect);
+  assert.ok(restoredLifeSelect.querySelectorAll('optgroup').length > 1);
+  assert.ok(physPct.row.querySelector('.poe2zh-tier-select'));
+  restoredLifeSelect.value = '';
+  assert.equal(applyTierSelectChange(restoredLifeSelect, dict), true);
+  assert.equal(life.minInput.value, '');
 });
 
 test('patchStatFilterTiers mounts .poe2zh-tier-wrap as sibling before min cell when min/max have separate wrapper cells', () => {

@@ -213,3 +213,16 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   outline: none;
   border-color: #c8963e;
 }
+
+.poe2zh-tier-select optgroup {
+  background: #14171f;
+  color: #9b9b96;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.poe2zh-tier-select option {
+  background: #14171f;
+  color: #e2c785;
+  font-weight: 400;
+}

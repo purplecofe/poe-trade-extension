@@ -39,7 +39,7 @@ function mergeBundledDictionary(cached, bundled) {
     stats: { ...bundled.stats, ...(cached?.stats || {}) },
     static: { ...bundled.static, ...(cached?.static || {}) },
     items: { ...bundled.items, ...(cached?.items || {}) },
-    ui: { ...(cached?.ui || {}), ...bundled.ui },
+    ui: { ...(cached?.ui || {}), ...bundled.ui, ...UI_LABEL_OVERRIDES },
     tiers: bundled.tiers
   };
 }

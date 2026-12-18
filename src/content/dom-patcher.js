@@ -1,10 +1,13 @@
 import { formatEquivalentPrice } from '../core/currency.js';
 import { matchModToFilters } from '../core/highlighter.js';
 import {
+  formatCategoryGroupLabel,
   formatTierOptionLabel,
   getTierFilterUpdate,
   getTiersByStatId,
+  lookupStatTierGroups,
   lookupStatTiers,
+  resolveCategoryFilter,
   resolveCategoryId
 } from '../core/tiers.js';
 import {
@@ -760,6 +763,18 @@ export function detectSelectedCategory(rootEl, dict) {
   return null;
 }
 
+export function detectSelectedCategoryFilter(rootEl, dict) {
+  if (!rootEl || !dict?.tiers) return null;
+  for (const filterEl of rootEl.querySelectorAll('.filter')) {
+    const titleEl = filterEl.querySelector('.filter-title');
+    if (readOriginalLabel(titleEl) !== 'Item Category') continue;
+    const singleEl = filterEl.querySelector('.multiselect__single');
+    if (!singleEl) return null;
+    return resolveCategoryFilter(readOriginalLabel(singleEl), dict);
+  }
+  return null;
+}
+
 function nodeContains(container, target) {
   if (!container || !target) return false;
   if (typeof container.contains === 'function') return container.contains(target);
@@ -802,13 +817,27 @@ function clearTierSelects(rootEl) {
   }
 }
 
-export function patchStatFilterTiers(doc, rootEl, dict) {
+function appendTierOptions(doc, parent, tiers, valuePrefix = '') {
+  const gens = new Set(tiers.map((t) => t.gen));
+  const hasBothGen = gens.size > 1;
+  for (let i = 0; i < tiers.length; i++) {
+    const opt = doc.createElement('option');
+    opt.value = valuePrefix ? `${valuePrefix}|${i}` : String(i);
+    opt.textContent = formatTierOptionLabel(tiers[i], hasBothGen);
+    parent.appendChild(opt);
+  }
+}
+
+export function patchStatFilterTiers(doc, rootEl, dict, settings = null) {
   if (!doc || !rootEl) return;
-  const categoryId = detectSelectedCategory(rootEl, dict);
-  if (!categoryId) {
+  const categoryFilter = detectSelectedCategoryFilter(rootEl, dict);
+  if (Array.isArray(categoryFilter) && categoryFilter.length === 0) {
     clearTierSelects(rootEl);
     return;
   }
+
+  const displayMode = settings?.displayMode || 'bilingual';
+  const langKey = displayMode === 'en' ? 'en' : 'zh';
 
   const getComputedDisplay = (el) => {
     try {
@@ -830,13 +859,15 @@ export function patchStatFilterTiers(doc, rootEl, dict) {
     }
 
     const statText = extractStatFilterText(filterEl);
-    const match = statText ? lookupStatTiers(statText, categoryId, dict) : null;
+    const match = statText ? lookupStatTierGroups(statText, categoryFilter, dict) : null;
     if (!match) {
       removeTierControl(filterEl);
       continue;
     }
 
-    const key = `${match.statId}|${categoryId}`;
+    const primary = match.groups[0];
+    const key =
+      match.groups.map((g) => `${g.statId}@${g.categories.join(',')}`).join(';') + `|${langKey}`;
     const wrap = existingWrap || doc.createElement('span');
     if (!existingWrap) {
       wrap.className = 'poe2zh-tier-wrap';
@@ -853,8 +884,8 @@ export function patchStatFilterTiers(doc, rootEl, dict) {
 
     if (select.getAttribute('data-poe2zh-tier-key') !== key) {
       select.setAttribute('data-poe2zh-tier-key', key);
-      select.setAttribute('data-poe2zh-tier-stat', match.statId);
-      select.setAttribute('data-poe2zh-tier-cat', categoryId);
+      select.setAttribute('data-poe2zh-tier-stat', primary.statId);
+      select.setAttribute('data-poe2zh-tier-cat', primary.catId);
       select.textContent = '';
 
       const placeholderOpt = doc.createElement('option');
@@ -862,13 +893,15 @@ export function patchStatFilterTiers(doc, rootEl, dict) {
       placeholderOpt.textContent = '階級';
       select.appendChild(placeholderOpt);
 
-      const gens = new Set(match.tiers.map((t) => t.gen));
-      const hasBothGen = gens.size > 1;
-      for (let i = 0; i < match.tiers.length; i++) {
-        const opt = doc.createElement('option');
-        opt.value = String(i);
-        opt.textContent = formatTierOptionLabel(match.tiers[i], hasBothGen);
-        select.appendChild(opt);
+      if (match.groups.length === 1) {
+        appendTierOptions(doc, select, primary.tiers);
+      } else {
+        for (const group of match.groups) {
+          const optgroup = doc.createElement('optgroup');
+          optgroup.setAttribute('label', formatCategoryGroupLabel(group.categories, dict, displayMode));
+          appendTierOptions(doc, optgroup, group.tiers, `${group.statId}|${group.catId}`);
+          select.appendChild(optgroup);
+        }
       }
       select.value = '';
     }
@@ -903,12 +936,20 @@ export function applyTierSelectChange(selectEl, dict) {
   const filterEl = selectEl.closest?.('.filter');
   if (!filterEl) return false;
 
-  const statId = selectEl.getAttribute('data-poe2zh-tier-stat');
-  const catId = selectEl.getAttribute('data-poe2zh-tier-cat');
+  const rawVal = selectEl.value;
+  let statId;
+  let catId;
+  let rawIdx = rawVal;
+  if (rawVal.includes('|')) {
+    [statId, catId, rawIdx] = rawVal.split('|');
+  } else {
+    statId = selectEl.getAttribute('data-poe2zh-tier-stat');
+    catId = selectEl.getAttribute('data-poe2zh-tier-cat');
+  }
+
   const tiers = getTiersByStatId(statId, catId, dict);
   if (!tiers || tiers.length === 0) return false;
 
-  const rawIdx = selectEl.value;
   const idx = rawIdx === '' ? -1 : Number(rawIdx);
   const chosenTier = idx >= 0 && idx < tiers.length ? tiers[idx] : null;
   const update = getTierFilterUpdate(chosenTier, tiers[0]);

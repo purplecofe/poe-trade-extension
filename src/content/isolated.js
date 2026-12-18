@@ -129,6 +129,7 @@ async function init() {
     applyDisplayClasses(document, settings);
     syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
     patchInputPlaceholders(tradeRoot, dictionary, settings);
+    patchStatFilterTiers(document, tradeRoot, dictionary, settings);
     drawer.update({ settings });
     return repatchRows();
   }
@@ -279,7 +280,7 @@ async function init() {
       syncSearchIndexToMainWorld(dictionary);
       patchUiLabels(document, tradeRoot, dictionary, settings);
       patchInputPlaceholders(tradeRoot, dictionary, settings);
-      patchStatFilterTiers(document, tradeRoot, dictionary);
+      patchStatFilterTiers(document, tradeRoot, dictionary, settings);
       drawer.update({ dictionary });
     }
   });
@@ -320,7 +321,7 @@ async function init() {
         }
         patchUiLabels(document, tradeRoot, dictionary, settings);
         patchInputPlaceholders(tradeRoot, dictionary, settings);
-        patchStatFilterTiers(document, tradeRoot, dictionary);
+        patchStatFilterTiers(document, tradeRoot, dictionary, settings);
         await repatchRows();
       } catch (err) {
         if (/Extension context invalidated/i.test(err?.message || '')) {
@@ -350,7 +351,7 @@ async function init() {
   observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
   patchUiLabels(document, tradeRoot, dictionary, settings);
   patchInputPlaceholders(tradeRoot, dictionary, settings);
-  patchStatFilterTiers(document, tradeRoot, dictionary);
+  patchStatFilterTiers(document, tradeRoot, dictionary, settings);
   syncDisplayModeText(tradeRoot, settings.displayMode || 'bilingual');
   await handleUrlChange(window.location.href);
   await refreshRates(currentLeague);

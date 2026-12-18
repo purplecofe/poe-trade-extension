@@ -2,7 +2,8 @@
 
 export const UI_LABEL_OVERRIDES = {
   Listed: '上架時間',
-  'Price with Note': '標價'
+  'Price with Note': '標價',
+  'Reload Time': '重新裝填時間'
 };
 
 export function buildStatsDictionary(

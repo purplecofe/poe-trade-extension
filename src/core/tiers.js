@@ -270,7 +270,48 @@ export function buildTiersData({
   return { categories, profiles, stats };
 }
 
+const ONE_HANDED_MELEE_CATS = [
+  'weapon.claw',
+  'weapon.dagger',
+  'weapon.onesword',
+  'weapon.oneaxe',
+  'weapon.onemace',
+  'weapon.spear',
+  'weapon.flail'
+];
+const TWO_HANDED_MELEE_CATS = [
+  'weapon.twosword',
+  'weapon.twoaxe',
+  'weapon.twomace',
+  'weapon.warstaff',
+  'weapon.talisman'
+];
+const RANGED_WEAPON_CATS = ['weapon.bow', 'weapon.crossbow'];
+const CASTER_WEAPON_CATS = ['weapon.wand', 'weapon.sceptre', 'weapon.staff'];
+const SHIELD_CATS = [
+  'armour.towershield',
+  'armour.targe',
+  'armour.crestshield',
+  'armour.buckler'
+];
+const ACCESSORY_CATS = ['accessory.amulet', 'accessory.belt', 'accessory.ring'];
+const ENDGAME_ITEM_CATS = ['map.waystone', 'map.tablet', 'sanctum.relic'];
+
+const FOLD_GROUPS = [
+  {
+    cats: [...ONE_HANDED_MELEE_CATS, ...TWO_HANDED_MELEE_CATS],
+    zh: '近戰武器',
+    en: 'Melee Weapons'
+  },
+  { cats: ONE_HANDED_MELEE_CATS, zh: '單手近戰', en: '1H Melee' },
+  { cats: TWO_HANDED_MELEE_CATS, zh: '雙手近戰', en: '2H Melee' },
+  { cats: SHIELD_CATS, zh: '盾牌', en: 'Shields' },
+  { cats: CASTER_WEAPON_CATS, zh: '法術武器', en: 'Caster Weapons' },
+  { cats: ACCESSORY_CATS, zh: '飾品', en: 'Accessories' }
+];
+
 const textIndexCache = new WeakMap();
+const categoryMetaCache = new WeakMap();
 
 function getTierTextIndex(dict) {
   if (!dict?.tiers?.stats || !dict?.stats) return null;
@@ -295,6 +336,50 @@ function getTierTextIndex(dict) {
   return index;
 }
 
+function getCategoryMeta(dict) {
+  if (!dict?.tiers?.categories) return null;
+  const cached = categoryMetaCache.get(dict);
+  if (cached && cached.tiersRef === dict.tiers) return cached;
+
+  const byId = new Map();
+  const validIds = new Set();
+  const byPrefix = {
+    'weapon.': [],
+    'armour.': [],
+    'accessory.': [],
+    'flask.': []
+  };
+  let order = 0;
+  for (const [en, id] of Object.entries(dict.tiers.categories)) {
+    if (!id) continue;
+    validIds.add(id);
+    if (!byId.has(id)) {
+      byId.set(id, { en, order: order++ });
+    }
+    for (const prefix of Object.keys(byPrefix)) {
+      if (id.startsWith(prefix)) byPrefix[prefix].push(id);
+    }
+  }
+
+  const filterValid = (list) => list.filter((id) => validIds.has(id));
+  const aggregateMap = new Map([
+    ['any weapon', byPrefix['weapon.']],
+    ['any one-handed melee weapon', filterValid(ONE_HANDED_MELEE_CATS)],
+    ['any two-handed melee weapon', filterValid(TWO_HANDED_MELEE_CATS)],
+    ['any ranged weapon', filterValid(RANGED_WEAPON_CATS)],
+    ['any caster weapon', filterValid(CASTER_WEAPON_CATS)],
+    ['any armour', byPrefix['armour.']],
+    ['any shield', filterValid(SHIELD_CATS)],
+    ['any accessory', byPrefix['accessory.']],
+    ['any flask', byPrefix['flask.']],
+    ['any endgame item', filterValid(ENDGAME_ITEM_CATS)]
+  ]);
+
+  const meta = { tiersRef: dict.tiers, byId, aggregateMap };
+  categoryMetaCache.set(dict, meta);
+  return meta;
+}
+
 export function resolveCategoryId(enCategoryLabel, dict) {
   if (!enCategoryLabel || !dict?.tiers?.categories) return null;
   const trimmed = String(enCategoryLabel).trim();
@@ -306,10 +391,23 @@ export function resolveCategoryId(enCategoryLabel, dict) {
   return null;
 }
 
-export function getTiersByStatId(statId, categoryId, dict) {
-  if (!statId || !categoryId || !dict?.tiers?.stats || !dict?.tiers?.profiles) return null;
-  const pIdx = dict.tiers.stats[statId]?.[categoryId];
-  if (pIdx === undefined) return null;
+export function resolveCategoryFilter(enCategoryLabel, dict) {
+  if (!enCategoryLabel) return null;
+  const trimmed = String(enCategoryLabel).trim();
+  if (!trimmed || trimmed.toLowerCase() === 'any') return null;
+
+  const singleId = resolveCategoryId(trimmed, dict);
+  if (singleId) return [singleId];
+
+  const meta = getCategoryMeta(dict);
+  if (!meta) return null;
+  const agg = meta.aggregateMap.get(trimmed.toLowerCase());
+  if (agg) return agg.slice();
+  return [];
+}
+
+function decodeTierTuples(pIdx, dict) {
+  if (pIdx === undefined || !dict?.tiers?.profiles) return null;
   const tuples = dict.tiers.profiles[pIdx];
   if (!Array.isArray(tuples) || tuples.length === 0) return null;
   return tuples.map(([t, min, max, ilvl, genFlag]) => ({
@@ -319,6 +417,12 @@ export function getTiersByStatId(statId, categoryId, dict) {
     ilvl,
     gen: genFlag === 1 ? 'S' : 'P'
   }));
+}
+
+export function getTiersByStatId(statId, categoryId, dict) {
+  if (!statId || !categoryId || !dict?.tiers?.stats) return null;
+  const pIdx = dict.tiers.stats[statId]?.[categoryId];
+  return decodeTierTuples(pIdx, dict);
 }
 
 export function lookupStatTiers(statText, categoryId, dict) {
@@ -332,6 +436,88 @@ export function lookupStatTiers(statText, categoryId, dict) {
     if (tiers) return { statId, tiers };
   }
   return null;
+}
+
+export function lookupStatTierGroups(statText, categoryFilter, dict) {
+  if (!statText || (Array.isArray(categoryFilter) && categoryFilter.length === 0)) return null;
+  const index = getTierTextIndex(dict);
+  if (!index || !dict?.tiers?.stats) return null;
+
+  const candidates = index.get(normalizeStatTextKey(statText));
+  if (!candidates || candidates.length === 0) return null;
+
+  const allowed =
+    typeof categoryFilter === 'string'
+      ? new Set([categoryFilter])
+      : Array.isArray(categoryFilter)
+        ? new Set(categoryFilter)
+        : null;
+
+  const meta = getCategoryMeta(dict);
+  const orderOf = (catId) => meta?.byId.get(catId)?.order ?? Number.MAX_SAFE_INTEGER;
+  const byProfile = new Map();
+
+  for (const statId of candidates) {
+    const catMap = dict.tiers.stats[statId];
+    if (!catMap) continue;
+    for (const [catId, pIdx] of Object.entries(catMap)) {
+      if (allowed && !allowed.has(catId)) continue;
+      let group = byProfile.get(pIdx);
+      if (!group) {
+        const tiers = decodeTierTuples(pIdx, dict);
+        if (!tiers) continue;
+        group = { statId, catId, pIdx, categories: new Set(), tiers };
+        byProfile.set(pIdx, group);
+      }
+      group.categories.add(catId);
+    }
+  }
+
+  if (byProfile.size === 0) return null;
+
+  const groups = Array.from(byProfile.values()).map((group) => {
+    const categories = Array.from(group.categories).sort((a, b) => orderOf(a) - orderOf(b));
+    return {
+      statId: group.statId,
+      catId: categories[0],
+      pIdx: group.pIdx,
+      categories,
+      tiers: group.tiers
+    };
+  });
+
+  groups.sort((a, b) => orderOf(a.categories[0]) - orderOf(b.categories[0]));
+  return { groups };
+}
+
+export function formatCategoryGroupLabel(catIds, dict, displayMode = 'bilingual') {
+  if (!Array.isArray(catIds) || catIds.length === 0) return '';
+  const meta = getCategoryMeta(dict);
+  const orderOf = (catId) => meta?.byId.get(catId)?.order ?? Number.MAX_SAFE_INTEGER;
+  const sorted = Array.from(new Set(catIds)).sort((a, b) => orderOf(a) - orderOf(b));
+  const remaining = new Set(sorted);
+  const isEn = displayMode === 'en';
+  const labels = [];
+
+  for (const fold of FOLD_GROUPS) {
+    if (fold.cats.every((id) => remaining.has(id))) {
+      for (const id of fold.cats) remaining.delete(id);
+      labels.push(isEn ? fold.en : fold.zh);
+    }
+  }
+
+  for (const catId of sorted) {
+    if (!remaining.has(catId)) continue;
+    const en = meta?.byId.get(catId)?.en || catId;
+    labels.push(isEn ? en : dict?.ui?.[en] || en);
+  }
+
+  if (labels.length > 3) {
+    const rest = labels.length - 3;
+    const suffix = isEn ? ` +${rest}` : ` 等${labels.length}類`;
+    return `${labels.slice(0, 3).join(' / ')}${suffix}`;
+  }
+  return labels.join(' / ');
 }
 
 function formatNum(n) {
