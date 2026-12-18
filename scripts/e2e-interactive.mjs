@@ -41,9 +41,20 @@ export function buildMockTradeHtml() {
     .multiselect__single, .multiselect__placeholder { background: #0e1015; border: 1px solid #444a58; padding: 3px 8px; font-size: 12px; color: #dcd6c8; }
     .resultset { display: grid; gap: 10px; }
     .resultset > div.row {
-      display: grid; grid-template-columns: 220px 1fr 200px; gap: 12px;
+      position: relative; display: flow-root;
       background: #15171e; border: 1px solid #2b303c; padding: 10px 12px;
     }
+    .row .left { float: left; width: 130px; }
+    .row .middle { float: left; width: calc(100% - 342px); }
+    .row .right { float: right; width: 200px; }
+    .newItemContainer { width: 94px; height: 141px; margin: 30px auto 0; background: #232733; }
+    .hidden { display: none !important; }
+    /* The trade site's own row buttons: absolute in .row, shown on row hover, 38px apart at the bottom. */
+    #trade .results .row .refresh{background:#3d4f73;width:30px;height:30px;position:absolute;border:0;padding:0;top:8px;left:8px;display:none}
+    #trade .results .row .copy{background:#3d7356;width:30px;height:30px;position:absolute;border:0;padding:0;bottom:8px;left:8px;display:none}
+    #trade .results .row .searchBy{background:#73563d;width:30px;height:30px;position:absolute;border:0;padding:0;bottom:8px;left:8px;display:none}
+    #trade .results .row .copy:not(.hidden)+.searchBy{left:46px}
+    #trade .results .row:hover .refresh,#trade .results .row:hover .copy,#trade .results .row:hover .searchBy{display:block}
     .item-popup__header { border-bottom: 1px solid #2d323e; padding-bottom: 4px; margin-bottom: 6px; text-align: center; }
     .item-popup__header-line { font-weight: 700; color: #f6e07d; }
     .item-mod { padding: 2px 0; color: #88aaff; }
@@ -120,8 +131,10 @@ export function buildMockTradeHtml() {
         </div>
       </div>
     </section>
-    <div class="results"><h3 id="result-status">Showing 100 results (10000 matched)</h3></div>
-    <div class="resultset" id="resultset"></div>
+    <div class="results">
+      <h3 id="result-status">Showing 100 results (10000 matched)</h3>
+      <div class="resultset" id="resultset"></div>
+    </div>
     <div class="controls" style="justify-content:center; margin-top:10px;"><button class="btn load-more-btn"><span>Load More</span></button></div>
   </div>
   <script>
@@ -130,20 +143,29 @@ export function buildMockTradeHtml() {
       const statusEl = document.getElementById('result-status');
       let currentLeague = decodeURIComponent((location.pathname.match(/\\/trade2\\/search\\/(?:poe2\\/)?([^/?#]+)/i) || [])[1] || 'Conquerors of Wraeclast');
       let nextBatchIndex = 0;
+      let rendered = [];
 
       function renderItems(entries, startIndex = 0) {
+        rendered.push(...entries);
         entries.forEach((entry, i) => {
           const row = document.createElement('div');
           row.className = 'row';
           row.setAttribute('data-id', entry.id);
 
+          // Like the trade site, .copy is hidden on some rows; .searchBy then moves left.
           const left = document.createElement('div');
+          left.className = 'left';
+          left.innerHTML = '<button class="refresh" title="Refresh Item"></button><button class="copy' +
+            (resultset.children.length % 2 ? '' : ' hidden') + '" title="Copy Item"></button>' +
+            '<button class="searchBy" title="Filter by Item Stats"></button><div class="newItemContainer"></div>';
+
+          const mid = document.createElement('div');
+          mid.className = 'middle';
           const headerHtml = entry.item.name
             ? '<div class="item-popup__header-line">' + entry.item.name + '</div><div class="item-popup__header-line">' + entry.item.baseType + '</div>'
             : '<div class="item-popup__header-line">' + entry.item.baseType + '</div>';
-          left.innerHTML = '<div class="item-popup__header">' + headerHtml + '</div><div>ilvl: ' + (entry.item.ilvl || 75) + '</div><div class="item-popup__property item-popup__property--requirements"><span class="lc">Requires: <span data-field="lvl"><span>Level</span> <span>51</span></span>, <span data-field="str"><span>45</span> <span>Str</span></span></span></div><div class="itemPopupAdditional"><span data-field="ar" class="s lc s aug">Armour<span class="colourAugmented">262</span></span> <span data-field="es" class="s lc s aug">Energy Shield<span class="colourAugmented">230</span></span></div>';
+          mid.innerHTML = '<div class="item-popup__header">' + headerHtml + '</div><div>ilvl: ' + (entry.item.ilvl || 75) + '</div><div class="item-popup__property item-popup__property--requirements"><span class="lc">Requires: <span data-field="lvl"><span>Level</span> <span>51</span></span>, <span data-field="str"><span>45</span> <span>Str</span></span></span></div><div class="itemPopupAdditional"><span data-field="ar" class="s lc s aug">Armour<span class="colourAugmented">262</span></span> <span data-field="es" class="s lc s aug">Energy Shield<span class="colourAugmented">230</span></span></div>';
 
-          const mid = document.createElement('div');
           (entry.item.implicitMods || []).forEach((m) => {
             const d = document.createElement('div');
             d.className = 'item-mod item-mod--implicit';
@@ -175,7 +197,7 @@ export function buildMockTradeHtml() {
           });
 
           const right = document.createElement('div');
-          right.className = 'price-block';
+          right.className = 'right price-block';
           const p = entry.listing?.price;
           right.innerHTML = '<div class="price" data-field="price"><span class="price-label">Asking Price:</span> ' +
             (p ? p.amount + ' <span class="currency-text"><span>' + p.currency + '</span></span>' : 'No price') +
@@ -205,6 +227,7 @@ export function buildMockTradeHtml() {
 
       async function runFetchSearch() {
         resultset.innerHTML = '';
+        rendered = [];
         nextBatchIndex = 0;
         const sRes = await fetch('/api/trade2/search/poe2/' + encodeURIComponent(currentLeague), {
           method: 'POST',
@@ -220,6 +243,7 @@ export function buildMockTradeHtml() {
 
       function runXhrSearch() {
         resultset.innerHTML = '';
+        rendered = [];
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/trade2/search/' + encodeURIComponent(currentLeague));
         xhr.setRequestHeader('Content-Type', 'application/json');
@@ -286,7 +310,14 @@ export function buildMockTradeHtml() {
       document.getElementById('btn-fetch-search').addEventListener('click', runFetchSearch);
       document.getElementById('btn-xhr-search').addEventListener('click', runXhrSearch);
       document.getElementById('btn-scroll-more').addEventListener('click', loadMoreBatch);
-      document.getElementById('btn-clear').addEventListener('click', () => { resultset.innerHTML = ''; });
+      document.getElementById('btn-clear').addEventListener('click', () => { resultset.innerHTML = ''; rendered = []; });
+      // Re-render every row from data, as Vue does when the results change.
+      window.__mockRerender = () => {
+        const entries = rendered;
+        rendered = [];
+        resultset.innerHTML = '';
+        renderItems(entries);
+      };
       document.getElementById('btn-push-standard').addEventListener('click', () => {
         currentLeague = 'Standard';
         history.pushState({}, '', '/trade2/search/Standard');

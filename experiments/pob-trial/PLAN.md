@@ -176,6 +176,16 @@ type PobDelta = { slot: string; dps: number | null; ehp: number; life: number; r
 - A 的點擊是比較一件（約 26 ms）加上內容腳本 → SW → offscreen → worker 的往返。
 - 結論：B 省下約 450 MB，但第一次點擊慢約 3 秒，不是兩方面都勝出，所以保留 A。
 
+### 端對端測試
+
+- 模擬市集頁的列改成真實結構：`.left` 裡依序是 `button.refresh`、`button.copy`（偶數列帶 `hidden`）、`button.searchBy`、物品圖示，並套用市集的按鈕 CSS。
+- `npm run e2e:pob` 改成點擊驅動，24 項檢查，包括：
+  - 頁面載入、匯入、重新整理、更換構築都不送出比較（在 SW 計算 `POB_COMPARE` 次數）。
+  - 每列點一次「比較」只送一件物品，14 件結果都等於原生 PoB 黃金值。
+  - 寬度 1024、1280、1920 時，按鈕都在 `.searchBy` 右邊 8px、底部對齊、高 30px；`.copy` 顯示與隱藏的列都檢查。
+  - 結果列重新渲染或重新整理後，每列仍只有一個按鈕。
+  - 移除構築後按鈕回到未匯入狀態，引擎關閉。
+
 ## 已知風險
 
 - **PoB 更新：** 遊戲改版後 PoB 會跟著更新，每次都要重跑第 2 步的測試。
