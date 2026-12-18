@@ -279,6 +279,91 @@ export function buildMockTradeHtml() {
         { id: 'explicit.stat_3299347043', type: 'explicit', text: '+# to maximum Life' },
         { id: 'implicit.stat_2369421690', type: 'implicit', text: 'Adds Abysses to a Map \\n# use remaining' }
       ];
+      const mockGroupedStatOptions = [
+        {
+          label: 'Explicit',
+          entries: [
+            { id: 'explicit.stat_2250533757', type: 'explicit', text: '#% increased Movement Speed' },
+            { id: 'explicit.stat_3299347043', type: 'explicit', text: '+# to maximum Life' },
+            { id: 'explicit.stat_1050105434', type: 'explicit', text: '+# to maximum Mana' },
+            { id: 'explicit.stat_3362812763', type: 'explicit', text: '+#% of Armour also applies to Elemental Damage' },
+            { id: 'explicit.stat_3325883026', type: 'explicit', text: '# Life Regeneration per second' },
+            { id: 'explicit.stat_915769802', type: 'explicit', text: '+# to Stun Threshold' },
+            { id: 'explicit.stat_3321629045', type: 'explicit', text: '#% increased Armour and Energy Shield' },
+            { id: 'explicit.stat_3639275092', type: 'explicit', text: '#% reduced Attribute Requirements' },
+            { id: 'explicit.stat_2481353198', type: 'explicit', text: '#% increased Block chance' },
+            { id: 'explicit.stat_4220027924', type: 'explicit', text: '+#% to Cold Resistance' },
+            { id: 'explicit.stat_2748665614', type: 'explicit', text: '#% increased maximum Mana' }
+          ]
+        },
+        {
+          label: 'Implicit',
+          entries: [
+            { id: 'implicit.stat_2369421690', type: 'implicit', text: 'Adds Abysses to a Map \\n# use remaining' }
+          ]
+        }
+      ];
+      const mockStore = {
+        _mutations: { pushStatGroup: true, setStatFilter: true },
+        state: {
+          persistent: {
+            stats: [{ type: 'and', filters: [] }]
+          }
+        },
+        commit(name, payload) {
+          if (name === 'pushStatGroup') {
+            mockStore.state.persistent.stats.push({
+              type: payload?.type || 'and',
+              disabled: Boolean(payload?.disabled),
+              filters: Array.isArray(payload?.filters) ? payload.filters.slice() : []
+            });
+            syncMockGroupVnodes();
+          } else if (name === 'setStatFilter') {
+            const target = mockStore.state.persistent.stats[payload?.group];
+            if (target && payload?.value) {
+              target.filters.push({ id: payload.value.id, value: payload.value.value || {}, disabled: false });
+            }
+          }
+        }
+      };
+      const mockPanelProxy = {
+        selectStatGroup(payload) {
+          mockStore.commit('pushStatGroup', { type: payload?.type || 'and', filters: [] });
+        }
+      };
+      const mockSubTree = { children: [] };
+      function syncMockGroupVnodes() {
+        const panelVnode = {
+          component: {
+            type: { name: 'item-filter-panel' },
+            ctx: mockPanelProxy,
+            proxy: mockPanelProxy
+          }
+        };
+        const groupVnodes = mockStore.state.persistent.stats.map((group) => {
+          const proxy = {
+            group,
+            availableOptions: mockGroupedStatOptions,
+            selectFilter(entry) {
+              if (!entry || !entry.id) return;
+              group.filters.push({ id: entry.id, value: {}, disabled: false });
+            },
+            removeFilter(idx) {
+              group.filters.splice(idx, 1);
+            }
+          };
+          return {
+            component: {
+              type: { name: 'stat-filter-group' },
+              ctx: proxy,
+              proxy
+            }
+          };
+        });
+        mockSubTree.children = [panelVnode, ...groupVnodes];
+      }
+      syncMockGroupVnodes();
+      window.__getMockStatGroups = () => JSON.parse(JSON.stringify(mockStore.state.persistent.stats));
       const mockMixin = {
         methods: {
           filterOptions: function origFilter(opts, q) {
@@ -289,15 +374,25 @@ export function buildMockTradeHtml() {
       };
       const mockMsCtx = {
         filterOptions: mockMixin.methods.filterOptions,
-        filteringSortFunc: null
+        filteringSortFunc: null,
+        $store: mockStore,
+        $nextTick(cb) {
+          setTimeout(cb, 0);
+        }
       };
       document.getElementById('trade').__vue_app__ = {
+        config: {
+          globalProperties: {
+            $store: mockStore
+          }
+        },
         _container: {
           _vnode: {
             component: {
               type: { mixins: [mockMixin], methods: {} },
               ctx: mockMsCtx,
-              proxy: mockMsCtx
+              proxy: mockMsCtx,
+              subTree: mockSubTree
             }
           }
         }
@@ -1218,6 +1313,150 @@ async function main() {
         severity: 'High',
         area: '429 Stale Price Badge',
         detail: `Expected stale price badge to remain visible during 429 backoff, got badgeClass="${rateStatus429.badgeClass}"`
+      });
+    }
+
+    // --- TEST G: Quick-Filter (+ AND / - NOT) on result mods (with drawer collapsed!) ---
+    const qfDrawerCollapsed = await page.evaluate(() => {
+      const host = document.getElementById('poe2zh-drawer-host');
+      return !host?.shadowRoot?.querySelector('.drawer.open');
+    });
+    const qfRow = page.locator('.resultset > div.row').first();
+    const moveMod = qfRow.locator('[data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_2250533757"])');
+    await moveMod.hover();
+    await page.waitForTimeout(200);
+    const qfHoverOpacity = await moveMod.locator('.poe2zh-qf-wrap').evaluate((el) => getComputedStyle(el).opacity);
+
+    await moveMod.locator('.poe2zh-qf-add').click();
+    await page.waitForTimeout(180);
+    const qfAfterAdd = await page.evaluate(() => {
+      const host = document.getElementById('poe2zh-drawer-host');
+      const toast = host?.shadowRoot?.querySelector('.page-toast');
+      const mod = document.querySelector('.resultset > div.row [data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_2250533757"])');
+      return {
+        groups: window.__getMockStatGroups(),
+        flash: mod?.getAttribute('data-poe2zh-qf-flash') || null,
+        toastOpen: toast?.classList.contains('open') || false,
+        toastTone: toast?.getAttribute('data-tone') || null,
+        toastText: toast?.textContent || ''
+      };
+    });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'e2e-quick-filter.png') });
+
+    await moveMod.locator('.poe2zh-qf-add').click();
+    await page.waitForTimeout(180);
+    const qfAfterDup = await page.evaluate(() => {
+      const host = document.getElementById('poe2zh-drawer-host');
+      const toast = host?.shadowRoot?.querySelector('.page-toast');
+      return {
+        groups: window.__getMockStatGroups(),
+        toastTone: toast?.getAttribute('data-tone') || null,
+        toastText: toast?.textContent || ''
+      };
+    });
+
+    const manaMod = qfRow.locator('[data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_1050105434"])');
+    await manaMod.hover();
+    await page.waitForTimeout(180);
+    await manaMod.locator('.poe2zh-qf-not').click();
+    await page.waitForTimeout(180);
+
+    const elemMod = qfRow.locator('[data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_3362812763"])');
+    await elemMod.hover();
+    await page.waitForTimeout(180);
+    await elemMod.locator('.poe2zh-qf-not').click();
+    await page.waitForTimeout(180);
+    const qfAfterNot = await page.evaluate(() => window.__getMockStatGroups());
+
+    const unmappedMod = qfRow.locator('[data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_unmapped_999999"])');
+    await unmappedMod.hover();
+    await page.waitForTimeout(180);
+    await unmappedMod.locator('.poe2zh-qf-add').click();
+    await page.waitForTimeout(180);
+    const qfAfterUnmapped = await page.evaluate(() => {
+      const host = document.getElementById('poe2zh-drawer-host');
+      const toast = host?.shadowRoot?.querySelector('.page-toast');
+      return {
+        groups: window.__getMockStatGroups(),
+        toastTone: toast?.getAttribute('data-tone') || null,
+        toastText: toast?.textContent || ''
+      };
+    });
+
+    const qfModeChecks = {};
+    for (const [label, key] of [['純中', 'zh'], ['原文', 'en'], ['雙顯', 'bilingual']]) {
+      await page.evaluate((btnLabel) => {
+        const host = document.getElementById('poe2zh-drawer-host');
+        if (!host.shadowRoot.querySelector('.drawer.open')) {
+          host.shadowRoot.querySelector('.toggle-tab').click();
+        }
+        host.shadowRoot.querySelectorAll('.tabs button')[3].click();
+        const btns = Array.from(host.shadowRoot.querySelectorAll('.seg button'));
+        btns.find((b) => b.textContent === btnLabel)?.click();
+        if (host.shadowRoot.querySelector('.drawer.open')) {
+          host.shadowRoot.querySelector('.close-btn').click();
+        }
+      }, label);
+      await page.waitForTimeout(250);
+      await moveMod.hover();
+      await page.waitForTimeout(180);
+      qfModeChecks[key] = await page.evaluate(() => {
+        const mod = document.querySelector('.resultset > div.row [data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_2250533757"])');
+        const wrap = mod?.querySelector('.poe2zh-qf-wrap');
+        const addBtn = wrap?.querySelector('.poe2zh-qf-add');
+        const notBtn = wrap?.querySelector('.poe2zh-qf-not');
+        const allQfMods = Array.from(document.querySelectorAll('.resultset > div.row [data-poe2zh-qf="1"]'));
+        return {
+          opacity: wrap ? getComputedStyle(wrap).opacity : null,
+          addFontSize: addBtn ? parseFloat(getComputedStyle(addBtn).fontSize) : 0,
+          notFontSize: notBtn ? parseFloat(getComputedStyle(notBtn).fontSize) : 0,
+          singleWrapPerMod: allQfMods.every((el) => el.querySelectorAll('.poe2zh-qf-wrap').length === 1)
+        };
+      });
+    }
+
+    report.quickFilter = {
+      qfDrawerCollapsed,
+      qfHoverOpacity,
+      qfAfterAdd,
+      qfAfterDup,
+      qfAfterNot,
+      qfAfterUnmapped,
+      qfModeChecks
+    };
+
+    const andFilters = qfAfterAdd.groups.find((g) => g.type === 'and')?.filters || [];
+    const dupAndFilters = qfAfterDup.groups.find((g) => g.type === 'and')?.filters || [];
+    const notGroups = qfAfterNot.filter((g) => g.type === 'not');
+    const unmappedFound = qfAfterUnmapped.groups.some((g) =>
+      g.filters.some((f) => f.id === 'explicit.stat_unmapped_999999')
+    );
+    if (
+      !qfDrawerCollapsed ||
+      qfHoverOpacity !== '1' ||
+      andFilters.length !== 1 ||
+      andFilters[0]?.id !== 'explicit.stat_2250533757' ||
+      qfAfterAdd.flash !== 'ok' ||
+      !qfAfterAdd.toastOpen ||
+      qfAfterAdd.toastTone !== 'ok' ||
+      !qfAfterAdd.toastText.includes('已加入 AND 篩選') ||
+      dupAndFilters.length !== 1 ||
+      qfAfterDup.toastTone !== 'warn' ||
+      !qfAfterDup.toastText.includes('已在 AND 篩選中') ||
+      notGroups.length !== 1 ||
+      notGroups[0].filters.map((f) => f.id).join(',') !== 'explicit.stat_1050105434,explicit.stat_3362812763' ||
+      unmappedFound ||
+      qfAfterUnmapped.toastTone !== 'warn' ||
+      !qfAfterUnmapped.toastText.includes('官方篩選清單不支援此詞綴') ||
+      Object.values(qfModeChecks).some(
+        (m) => m.opacity !== '1' || m.addFontSize <= 0 || m.notFontSize <= 0 || !m.singleWrapPerMod
+      )
+    ) {
+      findings.push({
+        id: 'QUICK-FILTER',
+        severity: 'High',
+        area: 'Mod Quick-Filter (+ / -)',
+        detail: JSON.stringify(report.quickFilter)
       });
     }
 

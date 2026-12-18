@@ -8,6 +8,7 @@ import {
   transformStatFuzzyInput
 } from '../core/protocol.js';
 import { filterBilingualOptions } from '../core/translator.js';
+import { applyQuickFilter } from '../core/quick-filter.js';
 
 const SEARCH_PATH_RE = /\/api\/trade2\/search\/(?:poe2\/)?([^/?#]+)/i;
 const FETCH_PATH_RE = /\/api\/trade2\/fetch\//;
@@ -42,20 +43,131 @@ function makeBilingualFilterWrapper(origFn) {
   return wrapped;
 }
 
+function isVueInstance(v) {
+  return Boolean(
+    v &&
+      typeof v === 'object' &&
+      !(typeof Node !== 'undefined' && v instanceof Node) &&
+      ('$' in v || '$children' in v || '$store' in v)
+  );
+}
+
+function walkVueComponents(visitor, maxNodes = 50000) {
+  const seen = new WeakSet();
+  let visited = 0;
+
+  const visitVnode = (vnode) => {
+    if (!vnode || typeof vnode !== 'object' || seen.has(vnode) || visited >= maxNodes) return;
+    seen.add(vnode);
+    visited += 1;
+
+    const comp = vnode.component;
+    if (comp && typeof comp === 'object' && !seen.has(comp)) {
+      seen.add(comp);
+      const vm = comp.proxy || comp.ctx;
+      if (vm) visitor(vm, comp);
+      if (comp.subTree) visitVnode(comp.subTree);
+    }
+
+    if (Array.isArray(vnode.children)) {
+      for (const child of vnode.children) visitVnode(child);
+    }
+    if (Array.isArray(vnode.dynamicChildren)) {
+      for (const child of vnode.dynamicChildren) visitVnode(child);
+    }
+    if (vnode.suspense?.activeBranch) {
+      visitVnode(vnode.suspense.activeBranch);
+    }
+  };
+
+  const visitVue2 = (vm) => {
+    if (!isVueInstance(vm) || seen.has(vm) || visited >= maxNodes) return;
+    seen.add(vm);
+    visited += 1;
+    visitor(vm, null);
+    if (Array.isArray(vm.$children)) {
+      for (const child of vm.$children) visitVue2(child);
+    }
+  };
+
+  const tradeEl = document.getElementById('trade');
+  if (tradeEl?.__vue_app__?._container?._vnode) {
+    visitVnode(tradeEl.__vue_app__._container._vnode);
+  }
+  for (const el of document.querySelectorAll('[data-v-app]')) {
+    if (el?._vnode) visitVnode(el._vnode);
+  }
+  if (isVueInstance(window.app)) visitVue2(window.app);
+  if (isVueInstance(tradeEl?.__vue__)) visitVue2(tradeEl.__vue__);
+}
+
+function findStatFilterVms() {
+  let panel = null;
+  const groups = [];
+  const seenGroups = new Set();
+
+  walkVueComponents((vm) => {
+    if (!panel && typeof vm?.selectStatGroup === 'function') {
+      panel = vm;
+    }
+    if (
+      typeof vm?.selectFilter === 'function' &&
+      typeof vm?.removeFilter === 'function' &&
+      vm.group &&
+      typeof vm.group === 'object' &&
+      !seenGroups.has(vm)
+    ) {
+      seenGroups.add(vm);
+      groups.push(vm);
+    }
+  });
+
+  return { panel, groups };
+}
+
+function isStatStore(s) {
+  return Boolean(
+    s &&
+      typeof s.commit === 'function' &&
+      Array.isArray(s.state?.persistent?.stats)
+  );
+}
+
+function findVuexStore() {
+  const tradeEl = document.getElementById('trade');
+  const candidates = [
+    tradeEl?.__vue_app__?.config?.globalProperties?.$store,
+    tradeEl?.__vue_app__?._container?._vnode?.component?.proxy?.$store
+  ];
+  for (const el of document.querySelectorAll('[data-v-app]')) {
+    candidates.push(el?._vnode?.component?.proxy?.$store);
+  }
+  candidates.push(window.app?.$store, tradeEl?.__vue__?.$store);
+
+  for (const s of candidates) {
+    if (isStatStore(s)) return s;
+  }
+  return null;
+}
+
+async function waitVueNextTick() {
+  const tradeEl = document.getElementById('trade');
+  const vm =
+    tradeEl?.__vue_app__?._container?._vnode?.component?.proxy ||
+    tradeEl?.__vue__;
+  if (typeof vm?.$nextTick === 'function') {
+    await new Promise((resolve) => vm.$nextTick(resolve));
+    return;
+  }
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function installVueMultiselectPatch() {
   try {
-    const app = document.getElementById('trade')?.__vue_app__;
-    const rootVnode = app?._container?._vnode;
-    if (!rootVnode) return false;
-
-    const seen = new WeakSet();
     let count = 0;
 
-    const walk = (vnode) => {
-      if (!vnode || typeof vnode !== 'object' || seen.has(vnode)) return;
-      seen.add(vnode);
-
-      const comp = vnode.component;
+    walkVueComponents((vm, comp) => {
       if (comp && typeof comp.ctx?.filterOptions === 'function') {
         const owners = [...(comp.type?.mixins || []), comp.type].filter(Boolean);
         for (const owner of owners) {
@@ -71,13 +183,8 @@ function installVueMultiselectPatch() {
         }
         count++;
       }
+    });
 
-      if (comp?.subTree) walk(comp.subTree);
-      if (Array.isArray(vnode.children)) vnode.children.forEach(walk);
-      if (Array.isArray(vnode.dynamicChildren)) vnode.dynamicChildren.forEach(walk);
-    };
-
-    walk(rootVnode);
     if (count > 0) {
       vueMultiselectPatched = true;
       return true;
@@ -235,6 +342,42 @@ XMLHttpRequest.prototype.send = function wrappedSend(body) {
   return origSend.apply(this, arguments);
 };
 
+const quickFilterQueue = [];
+let quickFilterDraining = false;
+
+async function drainQuickFilterQueue() {
+  if (quickFilterDraining) return;
+  quickFilterDraining = true;
+  try {
+    while (quickFilterQueue.length > 0) {
+      const job = quickFilterQueue.shift();
+      let result;
+      try {
+        result = await applyQuickFilter({
+          statId: job.statId,
+          mode: job.mode,
+          findVms: findStatFilterVms,
+          getStore: findVuexStore,
+          nextTick: waitVueNextTick
+        });
+      } catch (err) {
+        result = { status: 'error', error: err?.message || '加入篩選失敗' };
+      }
+      postToIsolated(BRIDGE_TYPES.QUICK_FILTER_RESPONSE, {
+        requestId: job.requestId,
+        statId: job.statId,
+        mode: job.mode,
+        ...result
+      });
+    }
+  } finally {
+    quickFilterDraining = false;
+    if (quickFilterQueue.length > 0) {
+      drainQuickFilterQueue();
+    }
+  }
+}
+
 // Replay a saved search payload using the page's authenticated session cookies.
 window.addEventListener('message', async (event) => {
   if (!isValidBridgeMessage(event, POE2ZH_ISOLATED_SOURCE)) return;
@@ -249,6 +392,12 @@ window.addEventListener('message', async (event) => {
       const next = pendingCaptures.shift();
       postToIsolated(next.type, next.payload);
     }
+    return;
+  }
+  if (event.data.type === BRIDGE_TYPES.QUICK_FILTER_REQUEST) {
+    const { requestId, statId, mode } = event.data.payload || {};
+    quickFilterQueue.push({ requestId, statId, mode });
+    drainQuickFilterQueue();
     return;
   }
   if (event.data.type !== BRIDGE_TYPES.REPLAY_SEARCH_REQUEST) return;

@@ -1,6 +1,7 @@
 import { formatEquivalentPrice } from '../core/currency.js';
 import { matchModToFilters } from '../core/highlighter.js';
 import { formatPct, trend } from '../core/pob-delta.js';
+import { QUICK_FILTER_MODES } from '../core/quick-filter.js';
 import {
   formatCategoryGroupLabel,
   formatTierOptionLabel,
@@ -43,6 +44,8 @@ const NON_SOURCE_CLASSES = [
   'poe2zh-req-zh',
   'poe2zh-tier-wrap',
   'poe2zh-tier-select',
+  'poe2zh-qf-wrap',
+  'poe2zh-qf-btn',
   'filter-tip'
 ];
 const NON_PRICE_CLASSES = ['price-label', 'currency-text', 'poe2zh-price-eq', 'poe2zh-ui-zh'];
@@ -245,6 +248,64 @@ function extractOwnTextWithoutInjected(el) {
   return getLogicalDirectText(el);
 }
 
+function patchModQuickFilterButtons(doc, modEl, mod) {
+  if (!doc || !modEl || !mod?.statId) {
+    modEl?.querySelector?.('.poe2zh-qf-wrap')?.remove();
+    modEl?.removeAttribute?.('data-poe2zh-qf');
+    return;
+  }
+
+  const label = modEl.querySelector('.poe2zh-mod-zh')?.textContent?.trim() || mod.plainEn || mod.statId;
+  if (modEl.getAttribute('data-poe2zh-qf') !== '1') {
+    modEl.setAttribute('data-poe2zh-qf', '1');
+  }
+
+  let wrap = modEl.querySelector('.poe2zh-qf-wrap');
+  if (!wrap) {
+    wrap = doc.createElement('span');
+    wrap.className = 'poe2zh-qf-wrap';
+    wrap.setAttribute('data-poe2zh-stat-id', mod.statId);
+    wrap.setAttribute('data-poe2zh-stat-label', label);
+
+    for (const [mode, btnClass] of [
+      ['and', 'poe2zh-qf-btn poe2zh-qf-add'],
+      ['not', 'poe2zh-qf-btn poe2zh-qf-not']
+    ]) {
+      const cfg = QUICK_FILTER_MODES[mode];
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('type', 'button');
+      btn.className = btnClass;
+      btn.setAttribute('data-poe2zh-qf-mode', mode);
+      btn.title = cfg.buttonLabel;
+      btn.setAttribute('aria-label', `${cfg.buttonLabel}：${label}`);
+      btn.textContent = cfg.symbol;
+      wrap.appendChild(btn);
+    }
+
+    const weightBadge = modEl.querySelector('.poe2zh-weight-badge');
+    if (weightBadge) {
+      modEl.insertBefore(wrap, weightBadge);
+    } else {
+      modEl.appendChild(wrap);
+    }
+    return;
+  }
+
+  if (wrap.getAttribute('data-poe2zh-stat-id') !== mod.statId) {
+    wrap.setAttribute('data-poe2zh-stat-id', mod.statId);
+  }
+  if (wrap.getAttribute('data-poe2zh-stat-label') !== label) {
+    wrap.setAttribute('data-poe2zh-stat-label', label);
+    for (const btn of wrap.querySelectorAll('.poe2zh-qf-btn')) {
+      const cfg = QUICK_FILTER_MODES[btn.getAttribute('data-poe2zh-qf-mode')];
+      if (cfg) {
+        btn.setAttribute('aria-label', `${cfg.buttonLabel}：${label}`);
+      }
+    }
+  }
+}
+
 function applyModHit(doc, modEl, hit) {
   if (!hit.matched) {
     modEl.removeAttribute('data-poe2zh-hit');
@@ -302,6 +363,7 @@ function patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict) {
       modEl.setAttribute('data-poe2zh-mod-done', '1');
     }
 
+    patchModQuickFilterButtons(doc, modEl, mod);
     applyModHit(doc, modEl, matchModToFilters(mod, activeFilters));
   }
 
@@ -331,6 +393,7 @@ function patchLegacyMods(doc, rowEl, normalizedItem, activeFilters, dict) {
         modEl.setAttribute('data-poe2zh-mod-done', '1');
       }
 
+      patchModQuickFilterButtons(doc, modEl, mod);
       applyModHit(doc, modEl, matchModToFilters(mod, activeFilters));
     }
   }

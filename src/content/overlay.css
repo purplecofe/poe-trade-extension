@@ -274,3 +274,108 @@ html.poe2zh-fx-on .poe2zh-price-eq {
 .poe2zh-pob-down { color: #e07a6a; }
 .poe2zh-pob-flat { color: #9b9b96; }
 .poe2zh-pob-warn { color: #e0b04f; }
+
+[data-poe2zh-qf="1"] {
+  position: relative;
+}
+
+.poe2zh-qf-wrap {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 2px;
+  background: rgba(20, 23, 31, 0.94);
+  border-radius: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+[data-poe2zh-qf="1"]:hover > .poe2zh-qf-wrap,
+[data-poe2zh-qf="1"]:focus-within > .poe2zh-qf-wrap {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .poe2zh-qf-wrap {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.poe2zh-qf-btn {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  border: 1px solid #4c4331;
+  background: #14171f;
+  color: #e2c785;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, scale 120ms ease-out;
+}
+
+@media (pointer: coarse) {
+  .poe2zh-qf-btn {
+    min-width: 28px;
+    min-height: 28px;
+  }
+}
+
+.poe2zh-qf-add:hover {
+  background: #1f3326;
+  border-color: #6cc97f;
+  color: #a7f0b6;
+}
+
+.poe2zh-qf-not:hover {
+  background: #381e1d;
+  border-color: #e07a6a;
+  color: #ffb3a7;
+}
+
+.poe2zh-qf-btn:active {
+  scale: 0.94;
+}
+
+.poe2zh-qf-btn:focus-visible {
+  outline: 2px solid #e5b453;
+  outline-offset: 2px;
+}
+
+[data-poe2zh-qf-flash="ok"] {
+  box-shadow: inset 0 0 0 1px rgba(108, 201, 127, 0.7);
+  background-color: rgba(108, 201, 127, 0.14);
+}
+
+[data-poe2zh-qf-flash="warn"] {
+  box-shadow: inset 0 0 0 1px rgba(229, 180, 83, 0.7);
+  background-color: rgba(229, 180, 83, 0.14);
+}
+
+[data-poe2zh-qf-flash="error"] {
+  box-shadow: inset 0 0 0 1px rgba(224, 122, 106, 0.7);
+  background-color: rgba(224, 122, 106, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poe2zh-qf-wrap,
+  .poe2zh-qf-btn {
+    transition: none;
+  }
+}

@@ -24,6 +24,7 @@ import { createShadowDrawer } from './shadow-drawer.js';
 import { createPobCompareModal } from './pob-compare-modal.js';
 import { tradeItemToPobText } from '../core/pob-item.js';
 import { summarizePobResult } from '../core/pob-delta.js';
+import { formatQuickFilterFeedback } from '../core/quick-filter.js';
 
 function detectLeagueFromUrl(urlString = window.location.href) {
   const match = /\/trade2\/(?:search|exchange)\/(?:poe2\/)?([^/?#]+)/i.exec(urlString);
@@ -93,6 +94,23 @@ async function init() {
   const pobById = new Map(); // item id -> { status: 'pending' } or summarizePobResult(); absent = not compared
   let patchRunning = false;
   let patchDirty = false;
+  let quickFilterSeq = 0;
+  const pendingQuickFilters = new Map();
+  const qfFlashTimers = new WeakMap();
+
+  function flashModElement(modEl, tone) {
+    if (!modEl || !tone) return;
+    const prevTimer = qfFlashTimers.get(modEl);
+    if (prevTimer) clearTimeout(prevTimer);
+    modEl.setAttribute('data-poe2zh-qf-flash', tone);
+    const timer = setTimeout(() => {
+      if (modEl.isConnected) {
+        modEl.removeAttribute('data-poe2zh-qf-flash');
+      }
+      qfFlashTimers.delete(modEl);
+    }, 900);
+    qfFlashTimers.set(modEl, timer);
+  }
 
   applyDisplayClasses(document, settings);
 
@@ -314,6 +332,29 @@ async function init() {
     await changeSettings({ currencyTarget: nextTarget });
   });
 
+  document.addEventListener('click', (event) => {
+    const btn = event.target?.closest?.('.poe2zh-qf-btn');
+    if (!btn) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const wrap = btn.closest('.poe2zh-qf-wrap');
+    const statId = wrap?.getAttribute('data-poe2zh-stat-id') || '';
+    const mode = btn.getAttribute('data-poe2zh-qf-mode') || '';
+    if (!statId || !mode) return;
+
+    const modEl = wrap.closest('[data-poe2zh-qf="1"]');
+    const zhLabel = settings.displayMode !== 'en' ? modEl?.querySelector?.('.poe2zh-mod-zh')?.textContent?.trim() : '';
+    const label = zhLabel || wrap.getAttribute('data-poe2zh-stat-label') || statId;
+    const requestId = `qf_${++quickFilterSeq}`;
+    const timer = setTimeout(() => {
+      pendingQuickFilters.delete(requestId);
+    }, 6000);
+
+    pendingQuickFilters.set(requestId, { modEl, label, timer });
+    postToMainWorld(BRIDGE_TYPES.QUICK_FILTER_REQUEST, { requestId, statId, mode, label });
+  });
+
   // Listen to MAIN world bridge events
   window.addEventListener('message', async (event) => {
     if (!isValidBridgeMessage(event, POE2ZH_BRIDGE_SOURCE)) return;
@@ -350,6 +391,20 @@ async function init() {
         openTradeSearch(payload.league, payload.queryId);
       } else {
         drawer.notify(payload.error || '重播搜尋失敗');
+      }
+    } else if (type === BRIDGE_TYPES.QUICK_FILTER_RESPONSE && payload) {
+      const pending = payload.requestId ? pendingQuickFilters.get(payload.requestId) : null;
+      if (payload.requestId) pendingQuickFilters.delete(payload.requestId);
+      if (pending?.timer) clearTimeout(pending.timer);
+      const { text, tone } = formatQuickFilterFeedback({
+        status: payload.status,
+        mode: payload.mode,
+        label: pending?.label || payload.statId,
+        error: payload.error
+      });
+      drawer.notifyPage(text, tone);
+      if (pending?.modEl?.isConnected) {
+        flashModElement(pending.modEl, tone);
       }
     }
   });
@@ -397,7 +452,7 @@ async function init() {
   let patchScheduled = false;
   let lastUrl = window.location.href;
   const OWN_NODES =
-    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-compare';
+    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-compare, .poe2zh-qf-wrap, .poe2zh-qf-btn';
   const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
   const observer = new MutationObserver((mutations) => {
     // Ignore our own injected nodes and blanked direct text nodes

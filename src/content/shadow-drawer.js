@@ -39,7 +39,7 @@ h2, p { margin: 0; }
 @media (max-width: 1599px) {
   .backdrop.open { display: block; }
 }
-.toggle-tab, .drawer {
+.toggle-tab, .drawer, .page-toast {
   font-family: "Inter Tight", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-size: 13px;
   line-height: 1.5;
@@ -269,8 +269,31 @@ option { background: #19191a; color: #f3f3f0; }
 .pob-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 10px; }
 .pob-stat span { display: block; font-size: 11px; color: #9b9b96; }
 .pob-stat b { font-size: 15px; font-weight: 600; }
+.page-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2147483642;
+  pointer-events: none;
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #14171f;
+  color: #f3f3f0;
+  border: 1px solid #4c4331;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.page-toast.open { opacity: 1; }
+.page-toast[data-tone="ok"] { border-color: #6cc97f; }
+.page-toast[data-tone="warn"] { border-color: #e5b453; }
+.page-toast[data-tone="error"] { border-color: #e07a6a; }
 @media (prefers-reduced-motion: reduce) {
-  .drawer, .switch::before { transition: none; }
+  .drawer, .switch::before, .page-toast { transition: none; }
 }
 `;
 
@@ -340,6 +363,7 @@ export function createShadowDrawer({
   };
 
   let toastTimer = null;
+  let pageToastTimer = null;
 
   function el(tag, attrs = {}, children = []) {
     const node = doc.createElement(tag);
@@ -373,6 +397,17 @@ export function createShadowDrawer({
       state.toast = '';
       renderToastOnly();
     }, 3200);
+  }
+
+  function showPageToast(msg, tone = 'ok') {
+    if (!msg) return;
+    pageToastEl.textContent = msg;
+    pageToastEl.setAttribute('data-tone', tone || 'ok');
+    pageToastEl.classList.add('open');
+    if (pageToastTimer) clearTimeout(pageToastTimer);
+    pageToastTimer = setTimeout(() => {
+      pageToastEl.classList.remove('open');
+    }, 2600);
   }
 
   function setDrawerOpen(nextOpen) {
@@ -1092,10 +1127,13 @@ export function createShadowDrawer({
     footEl
   ]);
 
+  const pageToastEl = el('div', { className: 'page-toast', role: 'status', 'aria-live': 'polite' });
+
   shadow.appendChild(el('style', { textContent: DRAWER_CSS }));
   shadow.appendChild(backdropEl);
   shadow.appendChild(tabBtnEl);
   shadow.appendChild(drawerEl);
+  shadow.appendChild(pageToastEl);
 
   doc.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.open) {
@@ -1136,6 +1174,7 @@ export function createShadowDrawer({
       }
     },
     notify: showToast,
+    notifyPage: showPageToast,
     // Open the PoB tab when the user clicks 比較 without a saved build.
     openPobTab() {
       if (state.activeTab !== 'pob') selectTab('pob');

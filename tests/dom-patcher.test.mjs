@@ -65,7 +65,15 @@ function createMockDom() {
     getAttribute(k) { return this.attributes.get(k) ?? null; }
     hasAttribute(k) { return this.attributes.has(k); }
     removeAttribute(k) { this.attributes.delete(k); }
-    appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
+    appendChild(child) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+    get lastElementChild() {
+      return this.children.at(-1) || null;
+    }
     remove() {
       if (!this.parentNode) return;
       this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
@@ -652,4 +660,80 @@ test('PoB compare button follows .searchBy, labels each state, and stays single 
   patchPobButton(doc, bare.row, { hasBuild: true, convertible: true });
   assert.equal(bare.row.querySelectorAll('.poe2zh-pob-compare').length, 1);
   assert.equal(bare.left.children.at(-1).className, 'poe2zh-pob-compare');
+});
+
+test('patchItemRow injects + / - quick-filter buttons for mods with statId, omits without statId, and stays idempotent', () => {
+  const doc = createMockDom();
+  const row = doc.createElement('div');
+  row.className = 'row';
+  row.setAttribute('data-id', 'qf_row_1');
+
+  const hitModEl = doc.createElement('div');
+  hitModEl.className = 'item-mod item-mod--explicit';
+  const hitSpan = doc.createElement('span');
+  hitSpan.className = 's lc';
+  hitSpan.setAttribute('data-field', 'stat.explicit.stat_3299347043');
+  hitSpan.textContent = '+65 to maximum Life';
+  hitModEl.appendChild(hitSpan);
+
+  const normalModEl = doc.createElement('div');
+  normalModEl.className = 'item-mod item-mod--explicit';
+  const normalSpan = doc.createElement('span');
+  normalSpan.className = 's lc';
+  normalSpan.setAttribute('data-field', 'stat.explicit.stat_2250533757');
+  normalSpan.textContent = '10% increased Movement Speed';
+  normalModEl.appendChild(normalSpan);
+
+  const noStatModEl = doc.createElement('div');
+  noStatModEl.className = 'item-mod item-mod--explicit';
+  const noStatSpan = doc.createElement('span');
+  noStatSpan.className = 's lc';
+  noStatSpan.textContent = 'Some unhashed mod';
+  noStatModEl.appendChild(noStatSpan);
+
+  row.appendChild(hitModEl);
+  row.appendChild(normalModEl);
+  row.appendChild(noStatModEl);
+  doc.resultset.appendChild(row);
+
+  const filters = extractActiveFilters({
+    query: {
+      stats: [
+        {
+          type: 'weight',
+          filters: [{ id: 'explicit.stat_3299347043', value: { min: 40, weight: 2.5 } }]
+        }
+      ]
+    }
+  });
+  const settings = { displayMode: 'bilingual', highlightEnabled: true, currencyEnabled: false };
+
+  patchItemRow(doc, row, null, filters, null, settings, dict);
+  patchItemRow(doc, row, null, filters, null, settings, dict);
+
+  for (const modEl of [hitModEl, normalModEl]) {
+    assert.equal(modEl.getAttribute('data-poe2zh-qf'), '1');
+    const wraps = modEl.querySelectorAll('.poe2zh-qf-wrap');
+    assert.equal(wraps.length, 1);
+    const btns = wraps[0].querySelectorAll('.poe2zh-qf-btn');
+    assert.equal(btns.length, 2);
+    assert.equal(btns[0].getAttribute('data-poe2zh-qf-mode'), 'and');
+    assert.equal(btns[0].textContent, '+');
+    assert.equal(btns[1].getAttribute('data-poe2zh-qf-mode'), 'not');
+    assert.equal(btns[1].textContent, '−');
+  }
+
+  const normalZh = normalModEl.querySelector('.poe2zh-mod-zh')?.textContent;
+  assert.ok(normalZh);
+  const normalWrap = normalModEl.querySelector('.poe2zh-qf-wrap');
+  assert.equal(normalWrap.getAttribute('data-poe2zh-stat-id'), 'explicit.stat_2250533757');
+  assert.match(normalWrap.querySelector('.poe2zh-qf-add').getAttribute('aria-label'), new RegExp(normalZh));
+
+  assert.equal(hitModEl.lastElementChild?.className, 'poe2zh-weight-badge');
+
+  assert.equal(noStatModEl.querySelectorAll('.poe2zh-qf-wrap').length, 0);
+  assert.equal(noStatModEl.getAttribute('data-poe2zh-qf'), null);
+
+  patchUiLabels(doc, row, dict, settings);
+  assert.equal(normalSpan.textContent, '10% increased Movement Speed');
 });
