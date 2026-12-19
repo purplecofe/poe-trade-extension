@@ -80,16 +80,44 @@ export function transpile(src, opts = {}) {
 	src = src.replace(/^local _ENV = nil.*$/m, '-- (_ENV block removed)');
 	const toks = tokenize(src);
 	const stats = { compound: 0, safeNav: 0, lambda: 0, continue: 0 };
-	// 1) safe navigation: X?.name -> (X or {}).name ; X?.[k] / X?[k] -> (X or {})[k]
+	// 1) safe navigation: X?.:method(args) -> (function(__o) if __o ~= nil then return __o:method(args) end end)(X)
+	//                     X?.name -> (X or {}).name ; X?.[k] / X?[k] -> (X or {})[k]
 	for (let i = 0; i < toks.length; i++) {
 		const t = toks[i];
 		if (t.t === 'op' && (t.v === '?.' || t.v === '?[')) {
 			const s = exprStart(toks, i);
-			let nx = i + 1; while (toks[nx].t === 'ws') nx++;
+			let nx = i + 1; while (nx < toks.length && toks[nx].t === 'ws') nx++;
+			if (t.v === '?.' && toks[nx]?.v === ':') {
+				let mn = nx + 1; while (mn < toks.length && toks[mn].t === 'ws') mn++;
+				const method = toks[mn]?.v || '';
+				let ai = mn + 1; while (ai < toks.length && toks[ai].t === 'ws') ai++;
+				let argEnd = ai;
+				if (toks[ai]?.v === '(' || toks[ai]?.v === '{') {
+					const open = toks[ai].v;
+					const close = open === '(' ? ')' : '}';
+					let d = 0;
+					for (let k = ai; k < toks.length; k++) {
+						if (toks[k].v === open) d++;
+						else if (toks[k].v === close) { d--; if (d === 0) { argEnd = k + 1; break; } }
+					}
+				} else if (toks[ai]?.t === 'str') {
+					argEnd = ai + 1;
+				}
+				const receiver = toks.slice(s, i).map((x) => x.v).join('').trim();
+				const args = toks.slice(ai, argEnd).map((x) => x.v).join('');
+				toks.splice(s, argEnd - s, { t: 'raw', v: `(function(__o) if __o ~= nil then return __o:${method}${args} end end)(${receiver})` });
+				i = s;
+				stats.safeNav++;
+				continue;
+			}
 			const bracket = t.v === '?[' || toks[nx].v === '[';
 			toks.splice(s, 0, { t: 'op', v: '(' });
 			i++;
-			toks[i] = { t: 'raw', v: bracket ? (t.v === '?[' ? ' or {})[' : ' or {})') : ' or {}).' };
+			const repl = [{ t: 'raw', v: ' or {}' }, { t: 'op', v: ')' }];
+			if (t.v === '?[') repl.push({ t: 'op', v: '[' });
+			else if (!bracket) repl.push({ t: 'op', v: '.' });
+			toks.splice(i, 1, ...repl);
+			i += repl.length - 1;
 			stats.safeNav++;
 		}
 	}

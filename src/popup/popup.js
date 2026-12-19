@@ -1,4 +1,20 @@
 import { RUNTIME_TYPES, normalizeDisplayMode } from '../core/protocol.js';
+import { getDualCurrencyLabel } from '../core/currency.js';
+import { resolveTradeGame } from '../core/trade-site.js';
+
+async function detectActiveGame() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return resolveTradeGame(tab?.url);
+  } catch {
+    return 'poe2';
+  }
+}
+
+function updateDualLabel(game) {
+  const dualOpt = document.querySelector('#currency-target option[value="dual"]');
+  if (dualOpt) dualOpt.textContent = getDualCurrencyLabel(game);
+}
 
 function renderSettings(settings) {
   const activeMode = normalizeDisplayMode(settings?.displayMode);
@@ -26,11 +42,17 @@ async function savePatch(patch) {
 async function main() {
   const statusEl = document.getElementById('status');
   const versionEl = document.getElementById('dict-version');
+  const activeGame = await detectActiveGame();
+  const gameLabel = activeGame === 'poe1' ? 'PoE1' : 'PoE2';
+  updateDualLabel(activeGame);
 
-  const initRes = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_POPUP_STATE });
+  const initRes = await chrome.runtime.sendMessage({
+    type: RUNTIME_TYPES.GET_POPUP_STATE,
+    game: activeGame
+  });
   if (initRes?.ok) {
     renderSettings(initRes.settings);
-    versionEl.textContent = `詞庫 ${initRes.dictVersion || '-'}`;
+    versionEl.textContent = `${gameLabel} 詞庫 ${initRes.dictVersion || '-'}`;
   } else {
     statusEl.textContent = '無法讀取擴充設定';
   }
@@ -54,10 +76,13 @@ async function main() {
   });
 
   document.getElementById('btn-refresh-dict').addEventListener('click', async () => {
-    statusEl.textContent = '正在更新官方詞庫...';
-    const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.REFRESH_DICTIONARY });
+    statusEl.textContent = `正在更新 ${gameLabel} 官方詞庫...`;
+    const res = await chrome.runtime.sendMessage({
+      type: RUNTIME_TYPES.REFRESH_DICTIONARY,
+      game: activeGame
+    });
     if (res?.ok) {
-      versionEl.textContent = `詞庫 ${res.info.version}`;
+      versionEl.textContent = `${gameLabel} 詞庫 ${res.info.version}`;
       statusEl.textContent = `詞庫已更新（${res.info.statsCount} 條詞綴）`;
     } else {
       statusEl.textContent = res?.error || '更新失敗';

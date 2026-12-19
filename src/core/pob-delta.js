@@ -22,6 +22,10 @@ export function slotLabel(slot) {
   if (flask) return `藥劑 ${flask[1]}`;
   const charm = /^Charm (\d+)$/.exec(slot);
   if (charm) return `護符 ${charm[1]}`;
+  const jewel = /^Jewel (\d+)$/.exec(slot);
+  if (jewel) return `珠寶槽 ${jewel[1]}`;
+  const abyss = /^Abyssal Socket (\d+)$/.exec(slot);
+  if (abyss) return `深淵槽 ${abyss[1]}`;
   return slot;
 }
 
@@ -67,9 +71,10 @@ export const POB_STAT_REGISTRY = [
   { key: 'EnergyShield', group: '資源與回復', label: '能量護盾', fmt: 'int', pct: true, minBaseForPct: 20 },
   { key: 'ESRegen', group: '資源與回復', label: '護盾回復 / 秒', fmt: 'dec1', pct: true, minBaseForPct: 20 },
   { key: 'Mana', group: '資源與回復', label: '最大魔力', fmt: 'int', pct: true },
+  { key: 'ManaUnreserved', group: '資源與回復', label: '未保留魔力', fmt: 'int', pct: false, omitIfBothZero: true },
   { key: 'ManaRegen', group: '資源與回復', label: '魔力回復 / 秒', fmt: 'dec1', pct: true },
-  { key: 'Spirit', group: '資源與回復', label: '總精魂', fmt: 'int', pct: false },
-  { key: 'SpiritUnreserved', group: '資源與回復', label: '未保留精魂', fmt: 'int', pct: false },
+  { key: 'Spirit', group: '資源與回復', label: '總精魂', fmt: 'int', pct: false, omitIfBothZero: true },
+  { key: 'SpiritUnreserved', group: '資源與回復', label: '未保留精魂', fmt: 'int', pct: false, omitIfBothZero: true },
   { key: 'Ward', group: '資源與回復', label: '結界（Ward）', fmt: 'int', pct: true, minBaseForPct: 20 },
 
   // 防禦面
@@ -78,6 +83,8 @@ export const POB_STAT_REGISTRY = [
   { key: 'Evasion', group: '防禦面', label: '閃避值', fmt: 'int', pct: true, minBaseForPct: 20 },
   { key: 'EvadeChance', group: '防禦面', label: '閃避率', fmt: 'evadePct' },
   { key: 'BlockChance', group: '防禦面', label: '格擋率', fmt: 'pctVal' },
+  { key: 'SpellBlock', group: '防禦面', label: '法術格擋率', fmt: 'pctVal', omitIfBothZero: true },
+  { key: 'SpellSuppression', group: '防禦面', label: '法術傷害壓制率', fmt: 'pctVal', omitIfBothZero: true },
 
   // 抗性
   { key: 'FireRes', group: '抗性', label: '火焰抗性', fmt: 'res', overCap: 'FireResOverCap' },
@@ -383,7 +390,9 @@ export function computeSlotDelta(base, slotResult, itemTraits = null) {
     warnings.push(`精魂不足（${Math.round(s.SpiritUnreserved)}）`);
   }
   for (const [rKey, label] of RESISTS) {
-    if ((base[rKey] ?? 0) >= 75 && (s[rKey] ?? 0) < 75) {
+    const cap = base[`${rKey}Max`] || 75;
+    const nextCap = s[`${rKey}Max`] || cap;
+    if ((base[rKey] ?? 0) >= cap && (s[rKey] ?? 0) < nextCap) {
       warnings.push(`${label}抗性跌破上限（${Math.round(base[rKey])}% → ${Math.round(s[rKey])}%）`);
     }
   }

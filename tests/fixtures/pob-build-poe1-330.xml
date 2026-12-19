@@ -1,0 +1,15 @@
+<PathOfBuilding>
+  <Build level="90" targetVersion="3_0" className="Marauder" ascendClassName="Juggernaut" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="Default" treeVersion="3_30" classId="1" ascendClassId="1" nodes="47175"/>
+  </Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1">
+      <Skill enabled="true" mainActiveSkill="1">
+        <Gem nameSpec="Heavy Strike" skillId="HeavyStrike" level="20" quality="0" enabled="true"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="1"><ItemSet id="1"/></Items>
+  <Config/>
+</PathOfBuilding>

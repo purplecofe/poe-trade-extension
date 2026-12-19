@@ -192,21 +192,23 @@ function installVueMultiselectPatch() {
     let count = 0;
 
     walkVueComponents((vm, comp) => {
-      if (comp && typeof comp.ctx?.filterOptions === 'function') {
-        const owners = [...(comp.type?.mixins || []), comp.type].filter(Boolean);
-        for (const owner of owners) {
-          if (typeof owner?.methods?.filterOptions === 'function') {
-            owner.methods.filterOptions = makeBilingualFilterWrapper(owner.methods.filterOptions);
-          }
+      // Vue 3 exposes the component internals as `comp`; on Vue 2 the instance itself carries everything.
+      const [options, instance, self] = comp
+        ? [comp.type, comp.ctx, comp.proxy || comp.ctx]
+        : [vm?.$options, vm, vm];
+      if (typeof instance?.filterOptions !== 'function') return;
+
+      for (const owner of [...(options?.mixins || []), options]) {
+        if (typeof owner?.methods?.filterOptions === 'function') {
+          owner.methods.filterOptions = makeBilingualFilterWrapper(owner.methods.filterOptions);
         }
-        if (!comp.ctx.filterOptions.__poe2zhWrapped) {
-          const origInstanceFn = comp.ctx.filterOptions;
-          const boundFn = makeBilingualFilterWrapper(origInstanceFn).bind(comp.proxy || comp.ctx);
-          boundFn.__poe2zhWrapped = true;
-          comp.ctx.filterOptions = boundFn;
-        }
-        count++;
       }
+      if (!instance.filterOptions.__poe2zhWrapped) {
+        const boundFn = makeBilingualFilterWrapper(instance.filterOptions).bind(self);
+        boundFn.__poe2zhWrapped = true;
+        instance.filterOptions = boundFn;
+      }
+      count++;
     });
 
     if (count > 0) {

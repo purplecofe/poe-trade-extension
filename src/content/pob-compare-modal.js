@@ -432,7 +432,7 @@ export function createPobCompareModal({ doc }) {
       return;
     }
 
-    const { name, meta, summary } = state.payload;
+    const { name, meta, buildWarnings, summary } = state.payload;
     const metaText = meta
       ? [meta.ascendancy || meta.className, meta.level ? `Lv.${meta.level}` : '', meta.mainSkill ? `主技能：${meta.mainSkill}` : '']
           .filter(Boolean)
@@ -483,6 +483,15 @@ export function createPobCompareModal({ doc }) {
         : null;
 
     const bodyChildren = [];
+    if (Array.isArray(buildWarnings) && buildWarnings.length > 0) {
+      bodyChildren.push(
+        el(
+          'div',
+          { className: 'warn-list' },
+          buildWarnings.map((w) => el('span', { className: 'warn-pill', textContent: `⚠ ${w}` }))
+        )
+      );
+    }
     if (summary?.status === 'unsupported') {
       bodyChildren.push(el('p', { className: 'status-msg', textContent: `PoB 不認得這件物品的基底（${summary.detail}），無法比較。` }));
     } else if (summary?.status === 'error') {

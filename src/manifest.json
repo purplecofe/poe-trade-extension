@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "PoE2 Trade 繁體中文化與交易助手",
-  "version": "0.1.0",
-  "description": "為 Path of Exile 2 官方交易市集提供繁體中文化、中英文切換、書籤分類、歷史紀錄、命中詞綴高亮與通貨等值換算。",
+  "name": "PoE Trade 繁體中文化與交易助手 (PoE1 / PoE2)",
+  "version": "0.2.0",
+  "description": "為 Path of Exile 1 與 2 官方交易市集提供繁體中文化、中英文切換、書籤分類、歷史紀錄、命中詞綴高亮、詞綴階級、通貨等值換算與 PoB 裝備試穿比較。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",
@@ -13,10 +13,14 @@
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
   "host_permissions": [
+    "https://www.pathofexile.com/trade/*",
+    "https://www.pathofexile.com/api/trade/*",
     "https://www.pathofexile.com/trade2/*",
     "https://www.pathofexile.com/api/trade2/*",
     "https://pathofexile2.com/trade/*",
+    "https://pathofexile.tw/api/trade/*",
     "https://pathofexile.tw/api/trade2/*",
+    "https://poe.ninja/poe1/api/*",
     "https://poe.ninja/poe2/api/*"
   ],
   "background": {
@@ -25,7 +29,7 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "PoE2 Trade 繁中助手",
+    "default_title": "PoE Trade 繁中助手",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",
@@ -40,6 +44,7 @@
   "content_scripts": [
     {
       "matches": [
+        "https://www.pathofexile.com/trade/*",
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile2.com/trade/*"
       ],
@@ -51,6 +56,7 @@
     },
     {
       "matches": [
+        "https://www.pathofexile.com/trade/*",
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile2.com/trade/*"
       ],

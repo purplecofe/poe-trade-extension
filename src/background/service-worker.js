@@ -1,10 +1,13 @@
 import {
   DEFAULT_SETTINGS,
+  GAMES,
   POB_ENGINE_TARGET,
   RATES_TTL_MS,
   RUNTIME_TYPES,
   STORAGE_KEYS,
-  normalizeDisplayMode
+  getStorageKeysForGame,
+  normalizeDisplayMode,
+  normalizeGame
 } from '../core/protocol.js';
 import {
   isRateLimited,
@@ -31,44 +34,114 @@ import {
 } from './pob-service.js';
 
 const CLEANUP_ALARM_NAME = 'poe2zh-cleanup-rates';
+const GAME_SOURCES = {
+  poe2: {
+    dictPath: 'data/dictionary.json',
+    tradeApiPath: 'api/trade2',
+    ninjaBase: 'https://poe.ninja/poe2/api/economy/exchange/current/overview',
+    // PoE2 uses "HC <League>" on poe.ninja; PoE1 uses "Hardcore <League>" (HC returns 404).
+    ninjaHardcoreAlias: 'HC '
+  },
+  poe1: {
+    dictPath: 'data/dictionary-poe1.json',
+    tradeApiPath: 'api/trade',
+    ninjaBase: 'https://poe.ninja/poe1/api/economy/exchange/current/overview',
+    ninjaHardcoreAlias: null
+  }
+};
 
-async function loadBundledDictionary() {
-  const url = chrome.runtime.getURL('data/dictionary.json');
-  const res = await fetch(url);
+// Bundled dictionaries stay in Service Worker memory only (never duplicated into chrome.storage.local's 10 MB quota).
+// Holds the in-flight promises, so concurrent callers share one fetch and parse.
+const bundledDictCache = new Map();
+
+async function fetchBundledDictionary(game) {
+  const res = await fetch(chrome.runtime.getURL(GAME_SOURCES[game].dictPath));
   if (!res.ok) {
-    throw new Error(`Failed to load bundled dictionary: HTTP ${res.status}`);
+    throw new Error(`Failed to load bundled dictionary (${game}): HTTP ${res.status}`);
   }
   return res.json();
 }
 
-function mergeBundledDictionary(cached, bundled) {
+function loadBundledDictionary(game) {
+  if (!bundledDictCache.has(game)) {
+    const promise = fetchBundledDictionary(game).catch((err) => {
+      bundledDictCache.delete(game);
+      throw err;
+    });
+    bundledDictCache.set(game, promise);
+  }
+  return bundledDictCache.get(game);
+}
+
+function diffOverlayEntries(baseMap, updatedMap) {
+  const delta = {};
+  for (const [k, v] of Object.entries(updatedMap || {})) {
+    const baseVal = baseMap?.[k];
+    if (JSON.stringify(baseVal) !== JSON.stringify(v)) {
+      delta[k] = v;
+    }
+  }
+  return delta;
+}
+
+// An overlay only applies to the bundled dictionary it was diffed against.
+// `bundled` may be the dictionary itself or its BUNDLED_DICT_INFO entry.
+function overlayApplies(bundled, overlay) {
+  return Boolean(overlay) && overlay.bundledBuildId === bundled.bundledBuildId;
+}
+
+function effectiveDictVersion(bundled, overlay) {
+  return overlayApplies(bundled, overlay) && overlay.version > bundled.version ? overlay.version : bundled.version;
+}
+
+function mergeOverlayIntoBundled(bundled, overlay) {
+  if (!overlayApplies(bundled, overlay)) return bundled;
   return {
     ...bundled,
-    version: cached?.version && cached.version > bundled.version ? cached.version : bundled.version,
-    stats: { ...bundled.stats, ...(cached?.stats || {}) },
-    static: { ...bundled.static, ...(cached?.static || {}) },
-    items: { ...bundled.items, ...(cached?.items || {}) },
-    ui: { ...(cached?.ui || {}), ...bundled.ui, ...UI_LABEL_OVERRIDES },
-    tiers: bundled.tiers
+    version: effectiveDictVersion(bundled, overlay),
+    stats: { ...bundled.stats, ...overlay.stats },
+    static: { ...bundled.static, ...overlay.static },
+    ui: { ...bundled.ui, ...overlay.ui, ...UI_LABEL_OVERRIDES }
   };
 }
 
-async function getDictionary() {
+// One-time migration: reclaim ~1.5 MB by moving any user-refreshed diff out of legacy `poe2zh_dict` and deleting the full copy.
+async function migrateLegacyFullDict() {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.DICTIONARY);
-  const cached = stored[STORAGE_KEYS.DICTIONARY];
-  // BUNDLED_DICT_INFO is injected by scripts/build.mjs so the 1.6 MB bundle is only parsed when outdated.
-  if (
-    cached?.stats &&
-    cached.schemaVersion === BUNDLED_DICT_INFO.schemaVersion &&
-    cached.bundledBuildId === BUNDLED_DICT_INFO.bundledBuildId
-  ) {
-    return cached;
+  const legacy = stored[STORAGE_KEYS.DICTIONARY];
+  if (!legacy) return;
+  try {
+    const bundled = await loadBundledDictionary('poe2');
+    if (legacy.version && legacy.version > bundled.version) {
+      const overlay = {
+        version: legacy.version,
+        bundledBuildId: bundled.bundledBuildId,
+        stats: diffOverlayEntries(bundled.stats, legacy.stats),
+        static: diffOverlayEntries(bundled.static, legacy.static),
+        ui: diffOverlayEntries(bundled.ui, legacy.ui)
+      };
+      await chrome.storage.local.set({ [STORAGE_KEYS.DICTIONARY_OVERLAY_POE2]: overlay });
+    }
+  } catch {
+    // Best effort; still drop legacy full copy so storage quota stays healthy
   }
+  await chrome.storage.local.remove(STORAGE_KEYS.DICTIONARY);
+}
 
-  const bundled = await loadBundledDictionary();
-  const dictionary = cached?.stats ? mergeBundledDictionary(cached, bundled) : bundled;
-  await chrome.storage.local.set({ [STORAGE_KEYS.DICTIONARY]: dictionary });
-  return dictionary;
+async function getDictionary(game) {
+  const { dictOverlay } = getStorageKeysForGame(game);
+  const [bundled, stored] = await Promise.all([
+    loadBundledDictionary(game),
+    chrome.storage.local.get(dictOverlay)
+  ]);
+  return mergeOverlayIntoBundled(bundled, stored[dictOverlay]);
+}
+
+// BUNDLED_DICT_INFO is injected by scripts/build.mjs so showing the version never parses a multi-MB dictionary.
+async function getDictionaryVersion(game) {
+  const { dictOverlay } = getStorageKeysForGame(game);
+  const stored = await chrome.storage.local.get(dictOverlay);
+  return effectiveDictVersion(BUNDLED_DICT_INFO[game], stored[dictOverlay]);
 }
 
 async function getSettings() {
@@ -77,27 +150,31 @@ async function getSettings() {
   return { ...merged, displayMode: normalizeDisplayMode(merged.displayMode) };
 }
 
-async function getBookmarks() {
-  const stored = await chrome.storage.local.get(STORAGE_KEYS.BOOKMARKS);
-  return stored[STORAGE_KEYS.BOOKMARKS]?.folders
-    ? stored[STORAGE_KEYS.BOOKMARKS]
+async function getBookmarks(game) {
+  const keys = getStorageKeysForGame(game);
+  const stored = await chrome.storage.local.get(keys.bookmarks);
+  return stored[keys.bookmarks]?.folders
+    ? stored[keys.bookmarks]
     : createDefaultBookmarksState();
 }
 
-async function getHistory() {
-  const stored = await chrome.storage.local.get(STORAGE_KEYS.HISTORY);
-  return Array.isArray(stored[STORAGE_KEYS.HISTORY]) ? stored[STORAGE_KEYS.HISTORY] : [];
+async function getHistory(game) {
+  const keys = getStorageKeysForGame(game);
+  const stored = await chrome.storage.local.get(keys.history);
+  return Array.isArray(stored[keys.history]) ? stored[keys.history] : [];
 }
 
-async function getCurrencyRates(league, forceRefresh = false) {
+async function getCurrencyRates(league, forceRefresh, game) {
+  const { ninjaBase, ninjaHardcoreAlias } = GAME_SOURCES[game];
+  const keys = getStorageKeysForGame(game);
   const cleanLeague = normalizeLeagueName(league);
   if (!cleanLeague) {
     return { status: 'error', error: '未指定有效賽季', league: '' };
   }
 
   const now = Date.now();
-  const stored = await chrome.storage.local.get([STORAGE_KEYS.RATES, STORAGE_KEYS.BACKOFF]);
-  const ratesMap = stored[STORAGE_KEYS.RATES] || {};
+  const stored = await chrome.storage.local.get([keys.rates, STORAGE_KEYS.BACKOFF]);
+  const ratesMap = stored[keys.rates] || {};
   const backoffMap = stored[STORAGE_KEYS.BACKOFF] || {};
   const cached = ratesMap[cleanLeague] || null;
 
@@ -112,23 +189,22 @@ async function getCurrencyRates(league, forceRefresh = false) {
     retryAfterUntil
   });
 
+  const backoffKey = `poeNinja_${game}`;
   const recordBackoff = async (res) => {
     const retryAfterUntil = parseRetryAfterMs(res.headers.get('Retry-After'), now);
     await chrome.storage.local.set({
-      [STORAGE_KEYS.BACKOFF]: { ...backoffMap, poeNinja: { retryAfterUntil } }
+      [STORAGE_KEYS.BACKOFF]: { ...backoffMap, [backoffKey]: { retryAfterUntil } }
     });
     return rateLimitedResult(retryAfterUntil);
   };
 
-  const ninjaBackoff = backoffMap.poeNinja || null;
+  const ninjaBackoff = backoffMap[backoffKey] || null;
   if (isRateLimited(ninjaBackoff, now)) {
     return rateLimitedResult(ninjaBackoff.retryAfterUntil);
   }
 
   const fetchNinjaLeague = (queryLeague) =>
-    fetch(
-      `https://poe.ninja/poe2/api/economy/exchange/current/overview?league=${encodeURIComponent(queryLeague)}&type=Currency`
-    );
+    fetch(`${ninjaBase}?league=${encodeURIComponent(queryLeague)}&type=Currency`);
 
   try {
     let res = await fetchNinjaLeague(cleanLeague);
@@ -139,8 +215,8 @@ async function getCurrencyRates(league, forceRefresh = false) {
       parsed = parsePoeNinjaOverview(cleanLeague, await res.json(), now);
     }
 
-    if ((!res.ok || parsed?.status === 'empty') && /^Hardcore\s+/i.test(cleanLeague)) {
-      const altRes = await fetchNinjaLeague(cleanLeague.replace(/^Hardcore\s+/i, 'HC '));
+    if (ninjaHardcoreAlias && (!res.ok || parsed?.status === 'empty') && /^Hardcore\s+/i.test(cleanLeague)) {
+      const altRes = await fetchNinjaLeague(cleanLeague.replace(/^Hardcore\s+/i, ninjaHardcoreAlias));
       if (altRes.status === 429) return await recordBackoff(altRes);
       if (altRes.ok) {
         res = altRes;
@@ -153,7 +229,7 @@ async function getCurrencyRates(league, forceRefresh = false) {
     }
 
     await chrome.storage.local.set({
-      [STORAGE_KEYS.RATES]: { ...ratesMap, [cleanLeague]: parsed }
+      [keys.rates]: { ...ratesMap, [cleanLeague]: parsed }
     });
     return parsed;
   } catch (err) {
@@ -175,15 +251,18 @@ async function getCurrencyRates(league, forceRefresh = false) {
   }
 }
 
-async function refreshDictionary() {
-  const baseDict = await getDictionary();
+async function refreshDictionary(game) {
+  const keys = getStorageKeysForGame(game);
+  const apiPath = GAME_SOURCES[game].tradeApiPath;
+  const [baseDict, bundled] = await Promise.all([getDictionary(game), loadBundledDictionary(game)]);
+
   const [enStatsRes, twStatsRes, enStaticRes, twStaticRes, enFiltersRes, twFiltersRes] = await Promise.all([
-    fetch('https://www.pathofexile.com/api/trade2/data/stats'),
-    fetch('https://pathofexile.tw/api/trade2/data/stats'),
-    fetch('https://www.pathofexile.com/api/trade2/data/static'),
-    fetch('https://pathofexile.tw/api/trade2/data/static'),
-    fetch('https://www.pathofexile.com/api/trade2/data/filters'),
-    fetch('https://pathofexile.tw/api/trade2/data/filters')
+    fetch(`https://www.pathofexile.com/${apiPath}/data/stats`),
+    fetch(`https://pathofexile.tw/${apiPath}/data/stats`),
+    fetch(`https://www.pathofexile.com/${apiPath}/data/static`),
+    fetch(`https://pathofexile.tw/${apiPath}/data/static`),
+    fetch(`https://www.pathofexile.com/${apiPath}/data/filters`),
+    fetch(`https://pathofexile.tw/${apiPath}/data/filters`)
   ]);
 
   if (!enStatsRes.ok || !twStatsRes.ok || !enStaticRes.ok || !twStaticRes.ok) {
@@ -207,34 +286,30 @@ async function refreshDictionary() {
   }
 
   const stats = buildStatsDictionary(enStatsRaw.result, twStatsRaw.result, baseDict.stats);
-
   const staticMap = buildStaticDictionary(enStaticRaw.result, twStaticRaw.result, baseDict.static);
+  const mergedUi = { ...(baseDict.ui || {}), ...(bundled.ui || {}), ...filterUiPairs, ...UI_LABEL_OVERRIDES };
+  const version = new Date().toISOString().slice(0, 10);
 
-  const bundled = await loadBundledDictionary();
-  const updated = {
-    ...baseDict,
-    schemaVersion: bundled.schemaVersion,
+  // Store only the diff overlay against the bundled dictionary to stay well under the 10 MB quota.
+  const overlay = {
+    version,
     bundledBuildId: bundled.bundledBuildId,
-    version: new Date().toISOString().slice(0, 10),
-    stats,
-    static: staticMap,
-    ui: { ...(baseDict.ui || {}), ...(bundled.ui || {}), ...filterUiPairs, ...UI_LABEL_OVERRIDES },
-    tiers: bundled.tiers
+    stats: diffOverlayEntries(bundled.stats, stats),
+    static: diffOverlayEntries(bundled.static, staticMap),
+    ui: diffOverlayEntries(bundled.ui, mergedUi)
   };
 
-  await chrome.storage.local.set({ [STORAGE_KEYS.DICTIONARY]: updated });
+  await chrome.storage.local.set({ [keys.dictOverlay]: overlay });
   return {
-    version: updated.version,
+    version,
     statsCount: Object.keys(stats).length,
     staticCount: Object.keys(staticMap).length
   };
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
-  const existing = await chrome.storage.local.get([
-    STORAGE_KEYS.SETTINGS,
-    STORAGE_KEYS.BOOKMARKS
-  ]);
+  const bookmarkKeys = GAMES.map((game) => getStorageKeysForGame(game).bookmarks);
+  const existing = await chrome.storage.local.get([STORAGE_KEYS.SETTINGS, ...bookmarkKeys]);
   const toSet = {};
   if (!existing[STORAGE_KEYS.SETTINGS]) {
     toSet[STORAGE_KEYS.SETTINGS] = DEFAULT_SETTINGS;
@@ -245,28 +320,30 @@ chrome.runtime.onInstalled.addListener(async () => {
       toSet[STORAGE_KEYS.SETTINGS] = { ...saved, displayMode: normalizedMode };
     }
   }
-  if (!existing[STORAGE_KEYS.BOOKMARKS]) {
-    toSet[STORAGE_KEYS.BOOKMARKS] = createDefaultBookmarksState();
+  for (const key of bookmarkKeys) {
+    if (!existing[key]) toSet[key] = createDefaultBookmarksState();
   }
   if (Object.keys(toSet).length > 0) {
     await chrome.storage.local.set(toSet);
   }
-  await getDictionary();
+  await migrateLegacyFullDict();
   await chrome.alarms.create(CLEANUP_ALARM_NAME, { periodInMinutes: 30 });
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== CLEANUP_ALARM_NAME) return;
   const now = Date.now();
-  const stored = await chrome.storage.local.get([STORAGE_KEYS.RATES, STORAGE_KEYS.BACKOFF]);
-  const rates = stored[STORAGE_KEYS.RATES] || {};
-  const nextRates = {};
-  for (const [league, data] of Object.entries(rates)) {
-    // Prune entries older than 6 hours
-    if (data && now - (data.fetchedAt || 0) < 6 * 60 * 60 * 1000) {
-      nextRates[league] = data;
+  const ratesKeys = GAMES.map((game) => getStorageKeysForGame(game).rates);
+  const stored = await chrome.storage.local.get([...ratesKeys, STORAGE_KEYS.BACKOFF]);
+  const pruneRates = (rates = {}) => {
+    const next = {};
+    for (const [league, data] of Object.entries(rates)) {
+      if (data && now - (data.fetchedAt || 0) < 6 * 60 * 60 * 1000) {
+        next[league] = data;
+      }
     }
-  }
+    return next;
+  };
   const backoff = stored[STORAGE_KEYS.BACKOFF] || {};
   const nextBackoff = {};
   for (const [k, v] of Object.entries(backoff)) {
@@ -275,40 +352,39 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     }
   }
   await chrome.storage.local.set({
-    [STORAGE_KEYS.RATES]: nextRates,
+    ...Object.fromEntries(ratesKeys.map((key) => [key, pruneRates(stored[key])])),
     [STORAGE_KEYS.BACKOFF]: nextBackoff
   });
 });
 
 async function handleMessage(message) {
+  const game = normalizeGame(message?.game);
+  const keys = getStorageKeysForGame(game);
+
   switch (message?.type) {
     case RUNTIME_TYPES.GET_INIT_STATE: {
+      await migrateLegacyFullDict();
       const [settings, dictionary, bookmarks, history] = await Promise.all([
         getSettings(),
-        getDictionary(),
-        getBookmarks(),
-        getHistory()
+        getDictionary(game),
+        getBookmarks(game),
+        getHistory(game)
       ]);
       return { ok: true, settings, dictionary, bookmarks, history };
     }
 
     case RUNTIME_TYPES.GET_POPUP_STATE: {
-      const [settings, dictionary] = await Promise.all([getSettings(), getDictionary()]);
-      return {
-        ok: true,
-        settings,
-        dictVersion: dictionary.version,
-        statsCount: Object.keys(dictionary.stats).length
-      };
+      const [settings, dictVersion] = await Promise.all([getSettings(), getDictionaryVersion(game)]);
+      return { ok: true, settings, dictVersion };
     }
 
     case RUNTIME_TYPES.GET_CURRENCY_RATES: {
-      const rates = await getCurrencyRates(message.league, Boolean(message.forceRefresh));
+      const rates = await getCurrencyRates(message.league, Boolean(message.forceRefresh), game);
       return { ok: true, rates };
     }
 
     case RUNTIME_TYPES.REFRESH_DICTIONARY: {
-      const info = await refreshDictionary();
+      const info = await refreshDictionary(game);
       return { ok: true, info };
     }
 
@@ -324,33 +400,33 @@ async function handleMessage(message) {
       if (!message.bookmarks?.folders) {
         return { ok: false, error: 'Invalid bookmarks state' };
       }
-      await chrome.storage.local.set({ [STORAGE_KEYS.BOOKMARKS]: message.bookmarks });
+      await chrome.storage.local.set({ [keys.bookmarks]: message.bookmarks });
       return { ok: true };
     }
 
     case RUNTIME_TYPES.ADD_HISTORY: {
-      const current = await getHistory();
+      const current = await getHistory(game);
       const next = recordHistory(current, message.entry);
-      await chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: next });
+      await chrome.storage.local.set({ [keys.history]: next });
       return { ok: true, history: next };
     }
 
     case RUNTIME_TYPES.CLEAR_HISTORY: {
-      await chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: [] });
+      await chrome.storage.local.set({ [keys.history]: [] });
       return { ok: true, history: [] };
     }
 
     case RUNTIME_TYPES.POB_SET_BUILD:
-      return setPobBuild(message.code);
+      return setPobBuild(message.code, game);
 
     case RUNTIME_TYPES.POB_CLEAR_BUILD:
-      return clearPobBuild();
+      return clearPobBuild(game);
 
     case RUNTIME_TYPES.POB_PRELOAD:
-      return preloadPob();
+      return preloadPob(game);
 
     case RUNTIME_TYPES.POB_COMPARE:
-      return comparePobItems(message.entries);
+      return comparePobItems(message.entries, game);
 
     default:
       return { ok: false, error: `Unknown message type: ${message?.type}` };

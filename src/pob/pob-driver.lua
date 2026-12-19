@@ -1,13 +1,16 @@
--- PoB2 driver for the trade try-on feature. Plain Lua 5.1 so it also runs on PoB's native LuaJIT.
+-- PoB driver (PoE1 / PoE2) for the trade try-on feature. Plain Lua 5.1 so it also runs on PoB's native LuaJIT.
 -- pob_init()            load PoB (slow, once per Lua state)
--- pob_load(xml)         -> JSON { ok, stats, meta } | { ok = false, error, restart? }
+-- pob_load(xml)         -> JSON { ok, stats, meta, warnings? } | { ok = false, error, restart? }
 -- pob_compare(json)     [{ id, text }] -> JSON [{ id, ok, slots, unparsed } | { id, ok = false, error, detail }]
 -- pob_item_info(text)   -> JSON local stats PoB derives for one item (used by tests)
 local json = require("dkjson")
+local IS_POE1 = (POB_GAME == "poe1")
+local EXPECTED_ROOT = IS_POE1 and "PathOfBuilding" or "PathOfBuilding2"
 
 local STAT_KEYS = {
 	TotalDPS = "TotalDPS", TotalEHP = "TotalEHP", Life = "Life", EnergyShield = "EnergyShield",
 	FireRes = "FireResist", ColdRes = "ColdResist", LightningRes = "LightningResist", ChaosRes = "ChaosResist",
+	FireResMax = "FireResistMax", ColdResMax = "ColdResistMax", LightningResMax = "LightningResistMax", ChaosResMax = "ChaosResistMax",
 	Str = "Str", Dex = "Dex", Int = "Int", ReqStr = "ReqStr", ReqDex = "ReqDex", ReqInt = "ReqInt",
 	SpiritUnreserved = "SpiritUnreserved",
 	-- Offence
@@ -20,12 +23,13 @@ local STAT_KEYS = {
 	ChaosMaxHit = "ChaosMaximumHitTaken",
 	-- Pools & Recovery
 	LifeRegen = "LifeRegenRecovery", LifeLeech = "LifeLeechGainRate",
-	ESRegen = "EnergyShieldRegenRecovery", Mana = "Mana", ManaRegen = "ManaRegenRecovery",
-	Spirit = "Spirit", Ward = "Ward",
+	ESRegen = "EnergyShieldRegenRecovery", Mana = "Mana", ManaUnreserved = "ManaUnreserved",
+	ManaRegen = "ManaRegenRecovery", Spirit = "Spirit", Ward = "Ward",
 	-- Defences
 	Armour = "Armour", PhysDR = "PhysicalDamageReduction", Evasion = "Evasion",
 	EvadeChance = "EvadeChance", MeleeEvadeChance = "MeleeEvadeChance",
-	BlockChance = "EffectiveBlockChance",
+	BlockChance = "EffectiveBlockChance", SpellBlock = "EffectiveSpellBlockChance",
+	SpellSuppression = "SpellSuppressionChance",
 	-- Overcap Resists
 	FireResOverCap = "FireResistOverCap", ColdResOverCap = "ColdResistOverCap",
 	LightningResOverCap = "LightningResistOverCap", ChaosResOverCap = "ChaosResistOverCap",
@@ -61,16 +65,45 @@ local function buildMeta()
 	}
 end
 
+local function findPob1ActiveTreeVersion(rootNode)
+	for _, child in ipairs(rootNode or {}) do
+		if type(child) == "table" and child.elem == "Tree" then
+			local activeIdx = tonumber(child.attrib and child.attrib.activeSpec) or 1
+			local specs = {}
+			for _, sub in ipairs(child) do
+				if type(sub) == "table" and sub.elem == "Spec" then
+					specs[#specs + 1] = sub
+				end
+			end
+			local active = specs[activeIdx] or specs[1]
+			if active and active.attrib and active.attrib.treeVersion then
+				return active.attrib.treeVersion
+			end
+		end
+	end
+	return nil
+end
+
 function pob_load(xml)
 	pob_init()
 	-- A build PoB rejects leaves its build mode half-initialised, and every later load fails in
 	-- OnFrame. So run PoB's own LoadDB checks first and never hand it XML it would reject.
 	local parsed, parseErr = common.xml.ParseXML(xml)
-	if parseErr or not parsed[1] or parsed[1].elem ~= "PathOfBuilding2" then
-		return json.encode({ ok = false, error = parseErr or "root element is not PathOfBuilding2" })
+	if parseErr or not parsed[1] or parsed[1].elem ~= EXPECTED_ROOT then
+		return json.encode({ ok = false, error = parseErr or ("root element is not " .. EXPECTED_ROOT) })
+	end
+	if IS_POE1 then
+		local treeVersion = findPob1ActiveTreeVersion(parsed[1])
+		if treeVersion and treeVersion ~= POB_TREE_VERSION then
+			return json.encode({
+				ok = false,
+				error = "目前離線 PoB1 僅支援 " .. POB_TREE_VERSION:gsub("_", ".") .. " 天賦樹（匯入構築為 " .. tostring(treeVersion):gsub("_", ".") .. "），請先在 PoB 轉換天賦樹版本後再匯出"
+			})
+		end
 	end
 	local ok, result = pcall(function()
 		__mainObject__.promptMsg = nil
+		_G.__pob_timeless_skipped = false
 		loadBuildFromXML(xml, "trade")
 		-- PoB reports other failures through launch:ShowErrMsg (promptMsg) and returns normally.
 		local promptMsg = __mainObject__.promptMsg
@@ -81,8 +114,15 @@ function pob_load(xml)
 		local base
 		calcFunc, base = build.calcsTab:GetMiscCalculator()
 		local mainEnv = build.calcsTab.mainEnv
-		weaponSet = mainEnv and mainEnv.weaponSet or build.itemsTab.activeItemSet.weaponSet
-		return { ok = true, stats = pickStats(base), meta = buildMeta() }
+		local activeSet = build.itemsTab and build.itemsTab.activeItemSet
+		weaponSet = mainEnv and mainEnv.weaponSet
+			or activeSet and (activeSet.weaponSet or activeSet.useSecondWeaponSet and 2)
+			or 1
+		local payload = { ok = true, stats = pickStats(base), meta = buildMeta() }
+		if _G.__pob_timeless_skipped then
+			payload.warnings = { "永恆珠寶節點未套用（離線引擎不含 170 MB 查詢表），其餘計算不受影響" }
+		end
+		return payload
 	end)
 	if not ok then
 		calcFunc = nil
@@ -92,11 +132,16 @@ function pob_load(xml)
 	return json.encode(result)
 end
 
+local MOD_LINE_FIELDS = { "runeModLines", "enchantModLines", "scourgeModLines", "implicitModLines", "crucibleModLines", "explicitModLines" }
+
 local function unparsedLines(item)
 	local out = {}
-	for _, list in ipairs({ item.runeModLines, item.enchantModLines, item.implicitModLines, item.explicitModLines }) do
-		for _, modLine in ipairs(list or {}) do
-			if modLine.extra then out[#out + 1] = modLine.line end
+	for _, field in ipairs(MOD_LINE_FIELDS) do
+		local list = item[field]
+		if list then
+			for _, modLine in ipairs(list) do
+				if modLine.extra then out[#out + 1] = modLine.line end
+			end
 		end
 	end
 	return out

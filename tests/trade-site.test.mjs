@@ -14,17 +14,24 @@ import {
   resolveTradeSite
 } from '../src/core/trade-site.js';
 
-test('TRADE_SITES registry exposes both supported origins and tab match patterns', () => {
-  assert.equal(TRADE_SITES.length, 2);
+test('TRADE_SITES registry exposes all three supported site entries and tab match patterns', () => {
+  assert.equal(TRADE_SITES.length, 3);
   assert.deepEqual(TRADE_TAB_MATCH_PATTERNS, [
     'https://www.pathofexile.com/trade2/*',
-    'https://pathofexile2.com/trade/*'
+    'https://pathofexile2.com/trade/*',
+    'https://www.pathofexile.com/trade/*'
   ]);
 });
 
-test('resolveTradeSite selects canonical site by hostname with safe fallback', () => {
+test('resolveTradeSite selects canonical site by hostname and pathname with safe fallback', () => {
   assert.equal(resolveTradeSite('https://www.pathofexile.com/trade2/search/Standard').id, 'pathofexile');
+  assert.equal(resolveTradeSite('https://www.pathofexile.com/trade2/search/Standard').game, 'poe2');
+  assert.equal(resolveTradeSite('https://www.pathofexile.com/trade/search/Standard').id, 'pathofexile1');
+  assert.equal(resolveTradeSite('https://www.pathofexile.com/trade/search/Standard').game, 'poe1');
+  assert.equal(resolveTradeSite('https://www.pathofexile.com/api/trade/search/Standard').game, 'poe1');
+  assert.equal(resolveTradeSite('https://www.pathofexile.com/api/trade2/search/Standard').game, 'poe2');
   assert.equal(resolveTradeSite('https://pathofexile2.com/trade/search/poe2').id, 'pathofexile2');
+  assert.equal(resolveTradeSite('https://pathofexile2.com/trade/search/poe2').game, 'poe2');
   assert.equal(resolveTradeSite('https://PATHOFEXILE2.COM/trade/exchange/poe2/Standard').id, 'pathofexile2');
   assert.equal(resolveTradeSite('not-a-valid-url').id, 'pathofexile');
   assert.equal(resolveTradeSite('').id, 'pathofexile');
@@ -35,6 +42,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/AbC123'),
     {
       site: TRADE_SITES[0],
+      game: 'poe2',
       tab: 'search',
       realm: 'poe2',
       league: 'Conquerors of Wraeclast',
@@ -45,6 +53,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://www.pathofexile.com/trade2/search/Standard/'),
     {
       site: TRADE_SITES[0],
+      game: 'poe2',
       tab: 'search',
       realm: '',
       league: 'Standard',
@@ -55,6 +64,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/Slug99/live'),
     {
       site: TRADE_SITES[1],
+      game: 'poe2',
       tab: 'search',
       realm: 'poe2',
       league: 'Conquerors of Wraeclast',
@@ -65,6 +75,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://pathofexile2.com/trade/search/poe2'),
     {
       site: TRADE_SITES[1],
+      game: 'poe2',
       tab: 'search',
       realm: 'poe2',
       league: null,
@@ -75,6 +86,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://pathofexile2.com/trade/exchange/poe2/Hardcore/ExSlug'),
     {
       site: TRADE_SITES[1],
+      game: 'poe2',
       tab: 'exchange',
       realm: 'poe2',
       league: 'Hardcore',
@@ -85,6 +97,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://pathofexile2.com/trade/settings'),
     {
       site: TRADE_SITES[1],
+      game: 'poe2',
       tab: 'settings',
       realm: '',
       league: null,
@@ -95,6 +108,7 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     parseTradePageUrl('https://pathofexile2.com/trade/search/poe2/Bad%E0%A4%A/live'),
     {
       site: TRADE_SITES[1],
+      game: 'poe2',
       tab: 'search',
       realm: 'poe2',
       league: 'Bad%E0%A4%A',
@@ -102,7 +116,28 @@ test('parseTradePageUrl handles search, exchange, realm, live suffix, trailing s
     }
   );
   assert.equal(parseTradePageUrl('https://pathofexile2.com/news'), null);
-  assert.equal(parseTradePageUrl('https://www.pathofexile.com/trade/search/Standard'), null);
+  assert.deepEqual(
+    parseTradePageUrl('https://www.pathofexile.com/trade/search/Standard'),
+    {
+      site: TRADE_SITES[2],
+      game: 'poe1',
+      tab: 'search',
+      realm: '',
+      league: 'Standard',
+      queryId: null
+    }
+  );
+  assert.deepEqual(
+    parseTradePageUrl('https://www.pathofexile.com/trade/search/xbox/Covens/Abc1'),
+    {
+      site: TRADE_SITES[2],
+      game: 'poe1',
+      tab: 'search',
+      realm: 'xbox',
+      league: 'Covens',
+      queryId: 'Abc1'
+    }
+  );
 });
 
 test('detectLeagueFromUrl and detectSearchSlugFromUrl cover both domains', () => {
@@ -158,6 +193,18 @@ test('getRealmPrefixForUrl, buildTradeSearchUrl, and buildTradeApiSearchUrl stay
     buildTradeApiSearchUrl('Standard', 'https://pathofexile2.com/trade/exchange/poe2/Standard'),
     'https://pathofexile2.com/api/trade/search/poe2/Standard'
   );
+  assert.equal(
+    buildTradeSearchUrl('Covens', 'q9', 'https://www.pathofexile.com/trade/search/Standard'),
+    'https://www.pathofexile.com/trade/search/Covens/q9'
+  );
+  assert.equal(
+    buildTradeApiSearchUrl('Covens', 'https://www.pathofexile.com/trade/search/Standard'),
+    'https://www.pathofexile.com/api/trade/search/Covens'
+  );
+  assert.equal(
+    buildTradeApiSearchUrl('Covens', 'https://www.pathofexile.com/trade/search/sony/Standard'),
+    'https://www.pathofexile.com/api/trade/search/sony/Covens'
+  );
 });
 
 test('matchTradeApiSearch and isTradeApiFetch accept both /api/trade and /api/trade2 URLs', () => {
@@ -177,7 +224,12 @@ test('matchTradeApiSearch and isTradeApiFetch accept both /api/trade and /api/tr
     matchTradeApiSearch('https://pathofexile2.com/api/trade/search/poe2/Standard'),
     { league: 'Standard' }
   );
+  assert.deepEqual(
+    matchTradeApiSearch('https://www.pathofexile.com/api/trade/search/xbox/Covens'),
+    { league: 'Covens' }
+  );
   assert.equal(matchTradeApiSearch('/api/trade/search/poe2'), null);
+  assert.equal(matchTradeApiSearch('/api/trade/search/xbox'), null);
   assert.equal(matchTradeApiSearch('/api/trade/fetch/abc?query=q1'), null);
   assert.equal(matchTradeApiSearch('/api/other/search/Standard'), null);
 

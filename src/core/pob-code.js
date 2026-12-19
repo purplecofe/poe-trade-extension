@@ -35,7 +35,7 @@ async function inflate(bytes) {
   return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
 }
 
-export async function decodePobCode(code) {
+export async function decodePobCode(code, game = 'poe2') {
   if (typeof code !== 'string' || !code.trim()) {
     throw new PobCodeError('EMPTY', '請貼上 PoB 匯出碼');
   }
@@ -51,6 +51,15 @@ export async function decodePobCode(code) {
     throw new PobCodeError('NOT_DEFLATE', '匯出碼損毀或不完整');
   }
   const root = xml.match(/<(PathOfBuilding2?)[\s>]/)?.[1];
+  if (game === 'poe1') {
+    if (root === 'PathOfBuilding2') {
+      throw new PobCodeError('POE2_BUILD', '這是流亡黯道 2 的構築，請使用 PoB1 的匯出碼');
+    }
+    if (root !== 'PathOfBuilding') {
+      throw new PobCodeError('NOT_POB_XML', '匯出碼內容不是 PoB1 構築');
+    }
+    return xml;
+  }
   if (root === 'PathOfBuilding') {
     throw new PobCodeError('POE1_BUILD', '這是流亡黯道 1 的構築，請使用 PoB2 的匯出碼');
   }

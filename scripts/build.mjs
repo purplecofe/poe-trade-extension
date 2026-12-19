@@ -2,18 +2,28 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import esbuild from 'esbuild';
-import { ENGINE_DIR, buildEngine, engineIsCurrent } from './pob/build-engine.mjs';
+import {
+  ENGINE_DIR,
+  POB1_ENGINE_DIR,
+  buildEngineForGame,
+  engineIsCurrentForGame
+} from './pob/build-engine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const DIST = path.join(ROOT, 'dist');
 
+async function readDictInfo(file) {
+  const { version, bundledBuildId } = JSON.parse(await fs.readFile(path.join(SRC, 'data', file), 'utf8'));
+  return { version, bundledBuildId };
+}
+
 async function main() {
   await fs.rm(DIST, { recursive: true, force: true });
   await fs.mkdir(DIST, { recursive: true });
 
-  const { schemaVersion, bundledBuildId } = JSON.parse(
-    await fs.readFile(path.join(SRC, 'data', 'dictionary.json'), 'utf8')
+  const [poe2Info, poe1Info] = await Promise.all(
+    ['dictionary.json', 'dictionary-poe1.json'].map(readDictInfo)
   );
 
   await Promise.all(
@@ -33,15 +43,19 @@ async function main() {
         target: 'chrome116',
         // wasmoon imports these Node built-ins only when it runs under Node.
         external: ['module', 'url'],
-        define: { BUNDLED_DICT_INFO: JSON.stringify({ schemaVersion, bundledBuildId }) }
+        define: {
+          BUNDLED_DICT_INFO: JSON.stringify({ poe2: poe2Info, poe1: poe1Info })
+        }
       })
     )
   );
 
-  if (!(await engineIsCurrent())) await buildEngine();
+  if (!(await engineIsCurrentForGame('poe2'))) await buildEngineForGame('poe2');
+  if (!(await engineIsCurrentForGame('poe1'))) await buildEngineForGame('poe1');
 
   await Promise.all([
     fs.cp(ENGINE_DIR, path.join(DIST, 'pob'), { recursive: true }),
+    fs.cp(POB1_ENGINE_DIR, path.join(DIST, 'pob-poe1'), { recursive: true }),
     fs.copyFile(path.join(SRC, 'offscreen', 'pob-offscreen.html'), path.join(DIST, 'offscreen', 'pob-offscreen.html')),
     fs.copyFile(path.join(SRC, 'manifest.json'), path.join(DIST, 'manifest.json')),
     fs.copyFile(path.join(SRC, 'content', 'overlay.css'), path.join(DIST, 'content', 'overlay.css')),

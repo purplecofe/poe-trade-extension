@@ -22,5 +22,3 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   worker.postMessage({ reqId, op: message.op, args: message.args });
   return true;
 });
-
-worker.postMessage({ reqId: 0, op: 'warm' });

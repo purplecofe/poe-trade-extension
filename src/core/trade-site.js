@@ -1,21 +1,36 @@
 export const TRADE_SITES = Object.freeze([
   Object.freeze({
     id: 'pathofexile',
+    game: 'poe2',
     origin: 'https://www.pathofexile.com',
     hostname: 'www.pathofexile.com',
     pagePrefix: '/trade2',
     apiPrefix: '/api/trade2',
     tabMatchPattern: 'https://www.pathofexile.com/trade2/*',
+    realms: ['poe2'],
     requireRealmPrefix: false
   }),
   Object.freeze({
     id: 'pathofexile2',
+    game: 'poe2',
     origin: 'https://pathofexile2.com',
     hostname: 'pathofexile2.com',
     pagePrefix: '/trade',
     apiPrefix: '/api/trade',
     tabMatchPattern: 'https://pathofexile2.com/trade/*',
+    realms: ['poe2'],
     requireRealmPrefix: true
+  }),
+  Object.freeze({
+    id: 'pathofexile1',
+    game: 'poe1',
+    origin: 'https://www.pathofexile.com',
+    hostname: 'www.pathofexile.com',
+    pagePrefix: '/trade',
+    apiPrefix: '/api/trade',
+    tabMatchPattern: 'https://www.pathofexile.com/trade/*',
+    realms: ['xbox', 'sony'],
+    requireRealmPrefix: false
   })
 ]);
 
@@ -23,9 +38,18 @@ export const TRADE_TAB_MATCH_PATTERNS = Object.freeze(
   TRADE_SITES.map((site) => site.tabMatchPattern)
 );
 
-const API_SEARCH_PATH_RE = /^\/api\/trade2?\/search\/(?:poe2\/)?([^/?#]+)/i;
+const KNOWN_REALMS = new Set(TRADE_SITES.flatMap((site) => site.realms));
+const API_SEARCH_PATH_RE = new RegExp(
+  `^/api/trade2?/search/(?:(?:${[...KNOWN_REALMS].join('|')})/)?([^/?#]+)`,
+  'i'
+);
 const API_FETCH_PATH_RE = /\/api\/trade2?\/fetch\//i;
 const DEFAULT_SITE = TRADE_SITES[0];
+
+function matchesPathPrefix(lowerPath, prefix) {
+  const lowerPrefix = prefix.toLowerCase();
+  return lowerPath === lowerPrefix || lowerPath.startsWith(`${lowerPrefix}/`);
+}
 
 function safeDecode(value) {
   try {
@@ -48,7 +72,21 @@ export function resolveTradeSite(urlString) {
   const parsed = parseUrl(urlString);
   if (!parsed) return DEFAULT_SITE;
   const host = parsed.hostname.toLowerCase();
-  return TRADE_SITES.find((site) => site.hostname === host) || DEFAULT_SITE;
+  const candidates = TRADE_SITES.filter((site) => site.hostname === host);
+  const lowerPath = parsed.pathname.toLowerCase();
+  return (
+    candidates.find(
+      (site) =>
+        matchesPathPrefix(lowerPath, site.pagePrefix) ||
+        matchesPathPrefix(lowerPath, site.apiPrefix)
+    ) ||
+    candidates[0] ||
+    DEFAULT_SITE
+  );
+}
+
+export function resolveTradeGame(urlString) {
+  return resolveTradeSite(urlString).game;
 }
 
 export function parseTradePageUrl(urlString) {
@@ -58,8 +96,7 @@ export function parseTradePageUrl(urlString) {
 
   const pathname = parsed.pathname || '';
   const lowerPath = pathname.toLowerCase();
-  const lowerPrefix = site.pagePrefix.toLowerCase();
-  if (lowerPath !== lowerPrefix && !lowerPath.startsWith(`${lowerPrefix}/`)) {
+  if (!matchesPathPrefix(lowerPath, site.pagePrefix)) {
     return null;
   }
 
@@ -67,13 +104,14 @@ export function parseTradePageUrl(urlString) {
   const segments = tail.split('/').filter(Boolean);
   const tab = segments[0]?.toLowerCase() || null;
   if (tab !== 'search' && tab !== 'exchange') {
-    return { site, tab, realm: '', league: null, queryId: null };
+    return { site, game: site.game, tab, realm: '', league: null, queryId: null };
   }
 
   let rest = segments.slice(1);
   let realm = '';
-  if (rest[0]?.toLowerCase() === 'poe2') {
-    realm = 'poe2';
+  const firstSeg = rest[0]?.toLowerCase() || '';
+  if (site.realms.includes(firstSeg)) {
+    realm = firstSeg;
     rest = rest.slice(1);
   }
 
@@ -82,7 +120,7 @@ export function parseTradePageUrl(urlString) {
   const queryRaw = rest[1] ? safeDecode(rest[1]).trim() : '';
   const queryId = !queryRaw || queryRaw.toLowerCase() === 'live' ? null : queryRaw;
 
-  return { site, tab, realm, league, queryId };
+  return { site, game: site.game, tab, realm, league, queryId };
 }
 
 export function detectLeagueFromUrl(urlString) {
@@ -99,7 +137,7 @@ export function getRealmPrefixForUrl(urlString) {
   const site = resolveTradeSite(urlString);
   if (site.requireRealmPrefix) return 'poe2/';
   const parsed = parseTradePageUrl(urlString);
-  return parsed?.realm === 'poe2' ? 'poe2/' : '';
+  return parsed?.realm ? `${parsed.realm}/` : '';
 }
 
 export function buildTradeSearchUrl(league, queryId, currentUrlString) {
@@ -121,7 +159,7 @@ export function matchTradeApiSearch(urlString) {
   const match = API_SEARCH_PATH_RE.exec(pathname);
   if (!match) return null;
   const league = safeDecode(match[1]).trim();
-  if (!league || /^poe2$/i.test(league)) return null;
+  if (!league || KNOWN_REALMS.has(league.toLowerCase())) return null;
   return { league };
 }
 

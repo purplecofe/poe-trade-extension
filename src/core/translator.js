@@ -8,11 +8,18 @@ const MOD_DOMAINS = [
   'runeMods',
   'desecratedMods',
   'craftedMods',
-  'pseudoMods'
+  'pseudoMods',
+  'utilityMods',
+  'veiledMods',
+  'scourgeMods',
+  'crucibleMods',
+  'mutatedMods',
+  'imbuedMods'
 ];
 
 const enRegexCache = new Map();
 const uiIndexCache = new WeakMap();
+const statTemplateIndexCache = new WeakMap();
 
 const POLARITY_PAIRS = [
   ['increased', 'reduced', '增加', '減少'],
@@ -73,22 +80,48 @@ export function normalizeMod(rawMod) {
   const isObject = rawMod && typeof rawMod === 'object';
   const description = isObject ? rawMod.description : String(rawMod ?? '');
   const hash = isObject && typeof rawMod.hash === 'string' ? rawMod.hash : '';
-  return {
+  const out = {
     statId: hash.startsWith('stat.') ? hash.slice(5) : hash,
     plainEn: stripPoeMarkup(description).trim()
   };
+  if (isObject && typeof rawMod.domain === 'string' && rawMod.domain) {
+    out.domain = rawMod.domain;
+  }
+  if (isObject && rawMod.flags && typeof rawMod.flags === 'object') {
+    out.flags = rawMod.flags;
+  }
+  return out;
 }
 
 export function normalizeFetchedEntry(entry) {
   if (!entry || typeof entry !== 'object' || !entry.item) return null;
   const item = entry.item;
+  const extHashes = item.extended?.hashes || null;
   const modsByDomain = {};
 
   for (const field of MOD_DOMAINS) {
     const list = item[field];
     if (!Array.isArray(list) || list.length === 0) continue;
     const domain = field.replace(/Mods$/, '');
-    modsByDomain[domain] = list.map((m) => normalizeMod(m));
+    const indexToStatId = new Map();
+    const domainHashes = extHashes && Array.isArray(extHashes[domain]) ? extHashes[domain] : null;
+    if (domainHashes) {
+      for (const pair of domainHashes) {
+        if (!Array.isArray(pair) || typeof pair[0] !== 'string' || !Array.isArray(pair[1])) continue;
+        for (const idx of pair[1]) {
+          if (typeof idx === 'number' && !indexToStatId.has(idx)) {
+            indexToStatId.set(idx, pair[0]);
+          }
+        }
+      }
+    }
+    modsByDomain[domain] = list.map((m, idx) => {
+      const mod = normalizeMod(m);
+      if (!mod.statId && indexToStatId.has(idx)) {
+        mod.statId = indexToStatId.get(idx);
+      }
+      return mod;
+    });
   }
 
   return {
@@ -123,9 +156,66 @@ function tryMatchWithPolarity(enTemplate, twTemplate, plainEn) {
   return { matched: false, polarityConflict: false };
 }
 
+function buildStatTemplateIndex(dict) {
+  if (!dict?.stats) return null;
+  const cached = statTemplateIndexCache.get(dict);
+  if (cached && cached.statsRef === dict.stats) return cached.index;
+
+  const exact = new Map();
+  const byPattern = new Map();
+  const addTemplate = (statId, enRaw, entry) => {
+    const key = normalizeLookupKey(enRaw);
+    if (!key) return;
+    if (!key.includes('#')) {
+      if (!exact.has(key)) exact.set(key, { statId, entry });
+      return;
+    }
+    const patternKey = key.replace(/[+-]?#/g, '#');
+    if (!byPattern.has(patternKey)) byPattern.set(patternKey, { statId, entry });
+  };
+
+  for (const [statId, entry] of Object.entries(dict.stats)) {
+    if (!entry?.tw) continue;
+    addTemplate(statId, entry.en, entry);
+    if (Array.isArray(entry.enAlts)) {
+      for (const alt of entry.enAlts) addTemplate(statId, alt, entry);
+    }
+  }
+
+  const index = { exact, byPattern };
+  statTemplateIndexCache.set(dict, { statsRef: dict.stats, index });
+  return index;
+}
+
+function lookupHashlessModStat(plainEn, dict) {
+  const index = buildStatTemplateIndex(dict);
+  if (!index || !plainEn) return null;
+  const lower = normalizeLookupKey(plainEn);
+  const exactHit = index.exact.get(lower);
+  if (exactHit) return exactHit;
+
+  const patternKey = lower.replace(/[+-]?\d+(?:\.\d+)?/g, '#');
+  const patternHit = index.byPattern.get(patternKey);
+  if (patternHit) return patternHit;
+  // Also try flipping increased/reduced or more/less polarity
+  for (const [enPos, enNeg] of POLARITY_PAIRS) {
+    for (const [from, to] of [
+      [enPos, enNeg],
+      [enNeg, enPos]
+    ]) {
+      const re = new RegExp(`\\b${from}\\b`, 'i');
+      if (re.test(patternKey)) {
+        const flippedHit = index.byPattern.get(patternKey.replace(re, to));
+        if (flippedHit) return flippedHit;
+      }
+    }
+  }
+  return null;
+}
+
 export function translateMod(mod, dict) {
   const plainEn = mod?.plainEn || '';
-  const statId = mod?.statId || '';
+  let statId = mod?.statId || '';
 
   // Handle PoE2 bonded rune mods ("Bonded: +40 to maximum Life")
   const bondedPrefix = /^Bonded:\s*/i;
@@ -137,7 +227,21 @@ export function translateMod(mod, dict) {
     return { statId, en: plainEn, tw: plainEn, matched: false };
   }
 
-  const statEntry = statId && dict?.stats ? dict.stats[statId] : null;
+  let statEntry = statId && dict?.stats ? dict.stats[statId] : null;
+
+  // Fallback for hashless mods (e.g. PoE1 crucibleMods / utilityMods / imbued)
+  if (plainEn && !statId) {
+    const fallback = lookupHashlessModStat(plainEn, dict);
+    if (fallback) {
+      statId = fallback.statId;
+      statEntry = fallback.entry;
+    } else {
+      const uiTw = translateUiLabel(plainEn, dict);
+      if (uiTw && !uiTw.includes('#')) {
+        return { statId, en: plainEn, tw: uiTw, matched: true };
+      }
+    }
+  }
 
   if (!statEntry || !statEntry.tw) {
     return { statId, en: plainEn, tw: plainEn, matched: false };
@@ -288,7 +392,16 @@ const DOMAIN_ZH_LABELS = {
   desecrated: '褻瀆',
   augment: '增幅',
   sanctum: '聖所',
-  skill: '技能'
+  skill: '技能',
+  veiled: '隱匿',
+  scourge: '天災',
+  crucible: '熔爐',
+  utility: '效用',
+  mutated: '異變',
+  imbued: '灌注',
+  mercenary: '傭兵',
+  delve: '掘獄',
+  ultimatum: '最後通牒'
 };
 
 export function buildBilingualSearchPayload(dict) {

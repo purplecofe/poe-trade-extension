@@ -19,24 +19,122 @@ function explicitLines(mods) {
   });
 }
 
-function qualityOf(item) {
-  const prop = (item.properties || []).find((p) => /Quality/.test(p.name));
+function parseQuality(prop) {
   const raw = prop?.values?.[0]?.[0];
   const n = raw ? parseInt(String(raw).replace(/[^\d]/g, ''), 10) : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
-// Trade2 fetch `item` -> item text PoB2 parses with new("Item"):Item(text).
-// Runes are written as `Rune:` names; PoB derives their mods from its own rune data.
-export function tradeItemToPobText(item) {
+function qualityOf(item) {
+  return parseQuality((item.properties || []).find((p) => /Quality/.test(p.name)));
+}
+
+// Rarity, name, base and item level; null when PoB cannot equip the item
+// (currency, gems and other non-equipment carry their own rarity names).
+function itemHeaderLines(item) {
   if (!item || typeof item !== 'object') return null;
-  // Currency, gems and other non-equipment carry their own rarity names; PoB cannot equip them.
   const rarity = item.rarity ? POB_RARITY[item.rarity] : 'RARE';
   if (!rarity) return null;
   const out = [`Rarity: ${rarity}`];
   if (rarity === 'RARE' || rarity === 'UNIQUE') out.push(item.name || item.typeLine);
   out.push(rarity === 'MAGIC' ? item.typeLine : item.baseType || item.typeLine);
   if (item.ilvl) out.push(`Item Level: ${item.ilvl}`);
+  return out;
+}
+
+const INFLUENCE_LABELS = {
+  shaper: 'Shaper Item',
+  elder: 'Elder Item',
+  crusader: 'Crusader Item',
+  redeemer: 'Redeemer Item',
+  hunter: 'Hunter Item',
+  warlord: 'Warlord Item'
+};
+
+const VALID_POE1_SOCKET_COLOURS = new Set(['R', 'G', 'B', 'W', 'A', 'DV']);
+
+function formatPoe1Sockets(sockets) {
+  if (!Array.isArray(sockets) || sockets.length === 0) return null;
+  const groups = new Map();
+  for (const s of sockets) {
+    const g = s?.group ?? 0;
+    const rawCol = String(s?.sColour || 'R').toUpperCase();
+    const col = VALID_POE1_SOCKET_COLOURS.has(rawCol) ? rawCol : 'R';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(col);
+  }
+  return Array.from(groups.keys())
+    .sort((a, b) => a - b)
+    .map((g) => groups.get(g).join('-'))
+    .join(' ');
+}
+
+function poe1ExplicitLines(mods) {
+  return (mods || []).flatMap((m) => {
+    const flags = (typeof m === 'object' && m?.flags) || {};
+    const domain = typeof m === 'object' ? m?.domain : '';
+    const tag =
+      flags.fractured || domain === 'fractured'
+        ? '{fractured}'
+        : flags.crafted || domain === 'crafted'
+          ? '{crafted}'
+          : '';
+    return modLines([m], tag);
+  });
+}
+
+function qualityLinesPoe1(item) {
+  const props = Array.isArray(item.properties) ? item.properties : [];
+  const out = [];
+  for (const p of props) {
+    if (!p?.name || !/Quality/.test(p.name)) continue;
+    const n = parseQuality(p);
+    if (n === null) continue;
+    if (p.name === 'Quality') out.push(`Quality: ${n}`);
+    else out.push(`${p.name}: +${n}%`);
+  }
+  return out;
+}
+
+function tradeItemToPob1Text(item) {
+  const out = itemHeaderLines(item);
+  if (!out) return null;
+  out.push(...qualityLinesPoe1(item));
+
+  const socketStr = formatPoe1Sockets(item.sockets);
+  if (socketStr) out.push(`Sockets: ${socketStr}`);
+
+  const enchant = modLines(item.enchantMods, '{enchant}');
+  const scourge = modLines(item.scourgeMods, '{scourge}');
+  const implicit = modLines(item.implicitMods);
+  out.push(`Implicits: ${enchant.length + scourge.length + implicit.length}`);
+  out.push(...enchant, ...scourge, ...implicit);
+  out.push(...modLines(item.fracturedMods, '{fractured}'));
+  out.push(...poe1ExplicitLines(item.explicitMods));
+  out.push(...modLines(item.craftedMods, '{crafted}'));
+  out.push(...modLines(item.crucibleMods, '{crucible}'));
+  out.push(...modLines(item.utilityMods));
+
+  if (item.influences && typeof item.influences === 'object') {
+    for (const [key, label] of Object.entries(INFLUENCE_LABELS)) {
+      if (item.influences[key]) out.push(label);
+    }
+  }
+  if (item.searing) out.push('Searing Exarch Item');
+  if (item.tangled) out.push('Eater of Worlds Item');
+  if (item.synthesised) out.push('Synthesised Item');
+  if (item.split) out.push('Split');
+  if (item.duplicated) out.push('Mirrored');
+  if (item.corrupted) out.push('Corrupted');
+  return out.join('\n');
+}
+
+// Trade fetch `item` -> item text PoB parses with new("Item"):Item(text).
+// For PoE2, runes are written as `Rune:` names; for PoE1, sockets keep colour/link groups and influences.
+export function tradeItemToPobText(item, game = 'poe2') {
+  if (game === 'poe1') return tradeItemToPob1Text(item);
+  const out = itemHeaderLines(item);
+  if (!out) return null;
   const quality = qualityOf(item);
   if (quality !== null) out.push(`Quality: ${quality}`);
 

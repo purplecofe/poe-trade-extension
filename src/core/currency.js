@@ -96,14 +96,29 @@ function getCurrencyLabel(id) {
   return SHORT_CURRENCY_NAMES[id] || id;
 }
 
-export function formatEquivalentPrice(price, leagueRates, targetMode = 'dual') {
+export function getCurrencyTargetCycle(game = 'poe2') {
+  return game === 'poe1'
+    ? ['dual', 'chaos', 'divine', 'exalted']
+    : ['dual', 'exalted', 'divine', 'chaos'];
+}
+
+// The two currencies "dual" mode shows, in order.
+function getDualCurrencies(game) {
+  return getCurrencyTargetCycle(game).slice(1, 3);
+}
+
+export function getDualCurrencyLabel(game) {
+  return game === 'poe1' ? '混沌石與神聖石' : '崇高石與神聖石';
+}
+
+export function formatEquivalentPrice(price, leagueRates, targetMode = 'dual', game = 'poe2') {
   if (!price || typeof price.amount !== 'number' || !price.currency) return null;
   if (!hasUsableRates(leagueRates)) return null;
 
   const from = price.currency;
   const targets =
     targetMode === 'dual'
-      ? ['exalted', 'divine'].filter((t) => t !== from)
+      ? getDualCurrencies(game).filter((t) => t !== from)
       : targetMode === from
         ? []
         : [targetMode];

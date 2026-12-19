@@ -36,13 +36,47 @@ export const POB_ENGINE_TARGET = 'poe2zh-pob-engine';
 export const STORAGE_KEYS = {
   SETTINGS: 'poe2zh_settings',
   DICTIONARY: 'poe2zh_dict',
+  DICTIONARY_OVERLAY_POE2: 'poe2zh_dict_overlay',
+  DICTIONARY_OVERLAY_POE1: 'poe1zh_dict_overlay',
   RATES: 'poe2zh_rates',
+  RATES_POE1: 'poe1zh_rates',
   BOOKMARKS: 'poe2zh_bookmarks',
+  BOOKMARKS_POE1: 'poe1zh_bookmarks',
   HISTORY: 'poe2zh_history',
+  HISTORY_POE1: 'poe1zh_history',
   BACKOFF: 'poe2zh_backoff',
   POB_BUILD: 'poe2zh_pob_build',
-  POB_XML: 'poe2zh_pob_xml'
+  POB_XML: 'poe2zh_pob_xml',
+  POB_BUILD_POE1: 'poe1zh_pob_build',
+  POB_XML_POE1: 'poe1zh_pob_xml'
 };
+
+export const GAMES = ['poe2', 'poe1'];
+
+export function normalizeGame(game) {
+  return game === 'poe1' ? 'poe1' : 'poe2';
+}
+
+export function getStorageKeysForGame(game) {
+  if (normalizeGame(game) === 'poe1') {
+    return {
+      dictOverlay: STORAGE_KEYS.DICTIONARY_OVERLAY_POE1,
+      rates: STORAGE_KEYS.RATES_POE1,
+      bookmarks: STORAGE_KEYS.BOOKMARKS_POE1,
+      history: STORAGE_KEYS.HISTORY_POE1,
+      pobBuild: STORAGE_KEYS.POB_BUILD_POE1,
+      pobXml: STORAGE_KEYS.POB_XML_POE1
+    };
+  }
+  return {
+    dictOverlay: STORAGE_KEYS.DICTIONARY_OVERLAY_POE2,
+    rates: STORAGE_KEYS.RATES,
+    bookmarks: STORAGE_KEYS.BOOKMARKS,
+    history: STORAGE_KEYS.HISTORY,
+    pobBuild: STORAGE_KEYS.POB_BUILD,
+    pobXml: STORAGE_KEYS.POB_XML
+  };
+}
 
 export const DEFAULT_SETTINGS = {
   displayMode: 'zh', // 'zh' | 'en'

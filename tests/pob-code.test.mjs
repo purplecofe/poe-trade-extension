@@ -37,6 +37,13 @@ test('rejects PoE1 builds and non-PoB XML with a specific reason', async () => {
   await rejects(toCode('<html><body/></html>'), 'NOT_POB_XML');
 });
 
+test('decodes PoE1 builds and rejects PoE2 builds when game is poe1', async () => {
+  const poe1Xml = '<?xml version="1.0"?><PathOfBuilding><Build/></PathOfBuilding>';
+  assert.equal(await decodePobCode(toCode(poe1Xml), 'poe1'), poe1Xml);
+  await assert.rejects(decodePobCode(toCode(xml), 'poe1'), (err) => err.code === 'POE2_BUILD');
+  await assert.rejects(decodePobCode(toCode('<html><body/></html>'), 'poe1'), (err) => err.code === 'NOT_POB_XML');
+});
+
 test('rejects a decompression bomb instead of inflating it', async () => {
   const bomb = zlib.deflateSync(Buffer.alloc(16 * 1024 * 1024, 0x20)).toString('base64');
   await rejects(bomb, 'TOO_LARGE');

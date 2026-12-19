@@ -9,6 +9,7 @@ import {
   removeFolder,
   validateAndParseImport
 } from '../core/bookmarks-history.js';
+import { getDualCurrencyLabel } from '../core/currency.js';
 
 const DRAWER_CSS = `
 :host {
@@ -318,6 +319,7 @@ function formatWhen(ts) {
 
 export function createShadowDrawer({
   doc,
+  game = 'poe2',
   onSettingsChange,
   onBookmarksChange,
   onClearHistory,
@@ -326,6 +328,7 @@ export function createShadowDrawer({
   onPobImport,
   onPobClear
 }) {
+  const isPoe1 = game === 'poe1';
   const host = doc.createElement('div');
   host.id = 'poe2zh-drawer-host';
   const shadow = host.attachShadow({ mode: 'open' });
@@ -703,7 +706,7 @@ export function createShadowDrawer({
         onChange: (e) => onSettingsChange({ currencyTarget: e.target.value })
       },
       [
-        ['dual', '崇高石與神聖石'],
+        ['dual', getDualCurrencyLabel(game)],
         ['exalted', '崇高石'],
         ['divine', '神聖石'],
         ['chaos', '混沌石']
@@ -737,7 +740,7 @@ export function createShadowDrawer({
       const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       el('a', {
         href: url,
-        download: `poe2-trade-backup-${new Date().toISOString().slice(0, 10)}.json`
+        download: `${game}-trade-backup-${new Date().toISOString().slice(0, 10)}.json`
       }).click();
       URL.revokeObjectURL(url);
     };
@@ -794,7 +797,9 @@ export function createShadowDrawer({
           el('p', { className: 'pob-title', textContent: build ? '更換構築' : '匯入構築' }),
           el('p', {
             className: 'pob-hint',
-            textContent: '在 Path of Building 2 按「Import/Export Build」→「Generate」，複製匯出碼後貼在這裡。'
+            textContent: isPoe1
+              ? '在 Path of Building (PoE1) 按「Import/Export Build」→「Generate」，複製匯出碼後貼在這裡。'
+              : '在 Path of Building 2 按「Import/Export Build」→「Generate」，複製匯出碼後貼在這裡。'
           }),
           textarea,
           el('div', { className: 'pob-actions' }, [
@@ -827,6 +832,9 @@ export function createShadowDrawer({
             textContent: [m.ascendancy || m.className, m.level ? `Lv${m.level}` : ''].filter(Boolean).join(' · ')
           }),
           m.mainSkill ? el('p', { className: 'pob-sub', textContent: `主技能：${m.mainSkill}` }) : null,
+          Array.isArray(build.warnings) && build.warnings.length > 0
+            ? el('p', { className: 'pob-error', textContent: `⚠ ${build.warnings.join('；')}` })
+            : null,
           el('div', { className: 'pob-stats' }, [
             stat('命中 DPS', n(build.stats.TotalDPS)),
             stat('有效生命（EHP）', n(build.stats.TotalEHP)),

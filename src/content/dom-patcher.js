@@ -33,7 +33,13 @@ const MOD_SELECTORS = [
   ['rune', '.runeMod'],
   ['desecrated', '.desecratedMod'],
   ['crafted', '.craftedMod'],
-  ['pseudo', '.pseudoMod']
+  ['pseudo', '.pseudoMod'],
+  ['utility', '.utilityMod'],
+  ['veiled', '.veiledMod'],
+  ['scourge', '.scourgeMod'],
+  ['crucible', '.crucibleMod'],
+  ['mutated', '.mutatedMod'],
+  ['imbued', '.imbuedMod']
 ];
 
 // Nodes whose text is not part of the page's original label
@@ -372,19 +378,34 @@ function patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict) {
   return true;
 }
 
+function getLegacyDomainMods(normalizedItem, domain) {
+  const direct = normalizedItem.modsByDomain?.[domain];
+  if (Array.isArray(direct) && direct.length > 0) return direct;
+  // Trade1 fetch embeds crafted & fractured mods inside explicitMods via flags/domain.
+  if (domain === 'crafted' || domain === 'fractured') {
+    const exp = normalizedItem.modsByDomain?.explicit || [];
+    return exp.filter((m) => m.domain === domain || Boolean(m.flags?.[domain]));
+  }
+  return [];
+}
+
 function patchLegacyMods(doc, rowEl, normalizedItem, activeFilters, dict) {
   if (!normalizedItem) return;
 
   for (const [domain, selector] of MOD_SELECTORS) {
     const modEls = Array.from(rowEl.querySelectorAll(selector));
-    const domainMods = normalizedItem.modsByDomain?.[domain] || [];
+    if (modEls.length === 0) continue;
+    const domainMods = getLegacyDomainMods(normalizedItem, domain);
 
     for (let i = 0; i < modEls.length; i++) {
       const modEl = modEls[i];
       const mod = domainMods[i];
 
-      if (mod && !modEl.hasAttribute('data-poe2zh-mod-done')) {
-        const translated = translateMod(mod, dict);
+      if (!modEl.hasAttribute('data-poe2zh-mod-done')) {
+        const translated = translateMod(
+          mod || normalizeMod({ description: extractOwnTextWithoutInjected(modEl).trim() }),
+          dict
+        );
         if (translated.matched) {
           const hasLc = Boolean(modEl.querySelector('.lc'));
           modEl.setAttribute('data-poe2zh-translated', '1');
@@ -621,7 +642,7 @@ export function patchPobButton(doc, rowEl, { hasBuild, convertible, state }) {
   button.setAttribute('data-sig', signature);
 }
 
-export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict) {
+export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRates, settings, dict, game = 'poe2') {
   if (!doc || !rowEl) return;
 
   const usedRealMods = patchRealPoe2Mods(doc, rowEl, normalizedItem, activeFilters, dict);
@@ -638,7 +659,7 @@ export function patchItemRow(doc, rowEl, normalizedItem, activeFilters, leagueRa
   const effectivePrice = normalizedItem?.price || (priceEl ? extractDomPrice(priceEl, dict) : null);
   const eqText =
     priceEl &&
-    formatEquivalentPrice(effectivePrice, leagueRates, settings?.currencyTarget || 'dual');
+    formatEquivalentPrice(effectivePrice, leagueRates, settings?.currencyTarget || 'dual', game);
   if (eqText) {
     const badge = ensureChildSpan(doc, priceEl, 'poe2zh-price-eq');
     badge.textContent = eqText;
@@ -1105,7 +1126,8 @@ export async function patchAllRows({
   leagueRates,
   settings,
   dict,
-  win
+  win,
+  game = 'poe2'
 }) {
   const rows = Array.from(doc.querySelectorAll('.resultset > div.row[data-id]'));
   const targets = rows.map((row) => {
@@ -1117,7 +1139,7 @@ export async function patchAllRows({
   });
   await runBatched(
     targets,
-    ({ row, item }) => patchItemRow(doc, row, item, activeFilters, leagueRates, settings, dict),
+    ({ row, item }) => patchItemRow(doc, row, item, activeFilters, leagueRates, settings, dict, game),
     win
   );
 }

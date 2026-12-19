@@ -331,3 +331,32 @@ test('shouldBlockImeEnter guards IME Enter composition and macOS post-compositio
   // Non-Enter keys are never blocked
   assert.equal(shouldBlockImeEnter({ key: 'ArrowDown', isComposing: true }, idleState, 20), false);
 });
+
+test('PoE1 dictionary translates real Trade1 fixture mods across explicit, crafted, fractured, utility, veiled, and crucible domains with zero # leakage', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+  const poe1Items = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/poe1-fetch-items.json'), 'utf8'));
+  assert.ok(Object.keys(poe1Dict.stats).length > 18000);
+  assert.equal(translateUiLabel('Map Filters', poe1Dict), '地圖篩選');
+  assert.equal(translateUiLabel('Standard', poe1Dict), '標準模式');
+  assert.equal(translateUiLabel('Hardcore', poe1Dict), '專家模式');
+
+  let total = 0;
+  let matched = 0;
+  const seenDomains = new Set();
+  for (const entry of poe1Items.result) {
+    const norm = normalizeFetchedEntry(entry);
+    for (const [dom, list] of Object.entries(norm.modsByDomain)) {
+      seenDomains.add(dom);
+      for (const mod of list) {
+        total++;
+        const out = translateMod(mod, poe1Dict);
+        assert.equal(out.tw.includes('#'), false, `Raw # leaked in PoE1 ${dom} ${out.statId}: ${out.tw}`);
+        if (out.matched) matched++;
+      }
+    }
+  }
+  assert.ok(seenDomains.has('utility'), 'utilityMods must be normalized');
+  assert.ok(seenDomains.has('veiled'), 'veiledMods must be normalized');
+  assert.ok(seenDomains.has('crucible'), 'crucibleMods must be normalized');
+  assert.ok(matched / total >= 0.9, `Expected >=90% translation on PoE1 fixture, got ${matched}/${total}`);
+});

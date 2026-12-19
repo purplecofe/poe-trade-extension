@@ -23,8 +23,13 @@ test('dist/manifest.json follows Chrome MV3 rules and references existing files'
   assert.equal(manifest.manifest_version, 3);
   assert.ok(manifest.action);
   assert.equal(manifest.host_permissions.includes('<all_urls>'), false);
+  assert.ok(manifest.host_permissions.includes('https://www.pathofexile.com/trade/*'));
+  assert.ok(manifest.host_permissions.includes('https://www.pathofexile.com/api/trade/*'));
+  assert.ok(manifest.host_permissions.includes('https://pathofexile.tw/api/trade/*'));
+  assert.ok(manifest.host_permissions.includes('https://poe.ninja/poe1/api/*'));
   assert.ok(manifest.host_permissions.includes('https://www.pathofexile.com/trade2/*'));
   assert.ok(manifest.host_permissions.includes('https://pathofexile2.com/trade/*'));
+  assert.ok(manifest.host_permissions.includes('https://poe.ninja/poe2/api/*'));
   assert.equal(
     manifest.host_permissions.some((p) => p.includes('pathofexile2.com/api/')),
     false,
@@ -32,6 +37,7 @@ test('dist/manifest.json follows Chrome MV3 rules and references existing files'
   );
   assert.equal(manifest.content_scripts.length, 2);
   for (const cs of manifest.content_scripts) {
+    assert.ok(cs.matches.includes('https://www.pathofexile.com/trade/*'));
     assert.ok(cs.matches.includes('https://www.pathofexile.com/trade2/*'));
     assert.ok(cs.matches.includes('https://pathofexile2.com/trade/*'));
   }
@@ -55,6 +61,7 @@ test('dist/manifest.json follows Chrome MV3 rules and references existing files'
   assert.ok(fs.existsSync(path.join(DIST, manifest.background.service_worker)));
   assert.ok(fs.existsSync(path.join(DIST, manifest.action.default_popup)));
   assert.ok(fs.existsSync(path.join(DIST, 'data', 'dictionary.json')));
+  assert.ok(fs.existsSync(path.join(DIST, 'data', 'dictionary-poe1.json')));
 
   for (const cs of manifest.content_scripts) {
     for (const jsFile of cs.js || []) {
@@ -86,7 +93,7 @@ test('extension HTML has no inline scripts or inline event handlers, and JS has 
   }
 });
 
-test('PoB engine: offscreen host, wasm CSP and a complete, patched engine bundle', () => {
+test('PoB engines: offscreen host, wasm CSP and complete, patched PoB2 + PoB1 engine bundles', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(DIST, 'manifest.json'), 'utf8'));
   assert.ok(manifest.permissions.includes('offscreen'));
   const csp = manifest.content_security_policy.extension_pages;
@@ -101,16 +108,19 @@ test('PoB engine: offscreen host, wasm CSP and a complete, patched engine bundle
   }
   assert.ok(fs.existsSync(path.join(DIST, 'offscreen', 'pob-worker.js')));
 
-  const pob = path.join(DIST, 'pob');
-  const index = JSON.parse(fs.readFileSync(path.join(pob, 'engine.idx.json'), 'utf8'));
-  const bundleSize = fs.statSync(path.join(pob, 'engine.bin')).size;
-  const end = Math.max(...index.files.map(([, offset, length]) => offset + length));
-  assert.equal(end, bundleSize, 'engine.idx.json must cover engine.bin exactly');
-  for (const name of ['HeadlessWrapper.lua', 'pob-prelude.lua', 'pob-driver.lua', 'lua/dkjson.lua', 'manifest.xml']) {
-    assert.ok(index.files.some(([p]) => p === name), `engine bundle is missing ${name}`);
+  for (const [dirName, expectedGame] of [['pob', 'poe2'], ['pob-poe1', 'poe1']]) {
+    const pob = path.join(DIST, dirName);
+    const index = JSON.parse(fs.readFileSync(path.join(pob, 'engine.idx.json'), 'utf8'));
+    assert.equal(index.game, expectedGame, `${dirName} engine.idx.json game mismatch`);
+    const bundleSize = fs.statSync(path.join(pob, 'engine.bin')).size;
+    const end = Math.max(...index.files.map(([, offset, length]) => offset + length));
+    assert.equal(end, bundleSize, `${dirName}/engine.idx.json must cover engine.bin exactly`);
+    for (const name of ['HeadlessWrapper.lua', 'pob-prelude.lua', 'pob-driver.lua', 'lua/dkjson.lua', 'manifest.xml']) {
+      assert.ok(index.files.some(([p]) => p === name), `${dirName} engine bundle is missing ${name}`);
+    }
+    const glue = fs.readFileSync(path.join(pob, 'glue.wasm'));
+    assert.equal(glue.includes(Buffer.from('-0123456789\0', 'latin1')), false, `${dirName}/glue.wasm is not float-mark patched`);
+    assert.ok(fs.existsSync(path.join(pob, 'LICENSE-PathOfBuilding.md')));
+    assert.ok(fs.existsSync(path.join(pob, 'LICENSE-wasmoon.txt')));
   }
-  const glue = fs.readFileSync(path.join(pob, 'glue.wasm'));
-  assert.equal(glue.includes(Buffer.from('-0123456789\0', 'latin1')), false, 'glue.wasm is not float-mark patched');
-  assert.ok(fs.existsSync(path.join(pob, 'LICENSE-PathOfBuilding.md')));
-  assert.ok(fs.existsSync(path.join(pob, 'LICENSE-wasmoon.txt')));
 });

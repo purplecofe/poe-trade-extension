@@ -43,6 +43,43 @@ export const CLASS_NAME_TO_TRADE2_CAT = {
   'Relics': 'sanctum.relic'
 };
 
+// Map RePoE PoE1 mods_by_base class names to official Trade1 category option IDs.
+export const CLASS_NAME_TO_TRADE1_CAT = {
+  'One Hand Swords': 'weapon.onesword',
+  'Thrusting One Hand Swords': 'weapon.rapier',
+  'Two Hand Swords': 'weapon.twosword',
+  'One Hand Axes': 'weapon.oneaxe',
+  'Two Hand Axes': 'weapon.twoaxe',
+  'One Hand Maces': 'weapon.onemace',
+  'Two Hand Maces': 'weapon.twomace',
+  'Sceptres': 'weapon.sceptre',
+  'Claws': 'weapon.claw',
+  'Daggers': 'weapon.dagger',
+  'Rune Daggers': 'weapon.runedagger',
+  'Staves': 'weapon.staff',
+  'Warstaves': 'weapon.warstaff',
+  'Bows': 'weapon.bow',
+  'Wands': 'weapon.wand',
+  'Fishing Rods': 'weapon.rod',
+  'Helmets': 'armour.helmet',
+  'Body Armours': 'armour.chest',
+  'Gloves': 'armour.gloves',
+  'Boots': 'armour.boots',
+  'Shields': 'armour.shield',
+  'Quivers': 'armour.quiver',
+  'Amulets': 'accessory.amulet',
+  'Belts': 'accessory.belt',
+  'Rings': 'accessory.ring',
+  'Jewels': 'jewel.base',
+  'Abyss Jewels': 'jewel.abyss',
+  'Life Flasks': 'flask',
+  'Mana Flasks': 'flask',
+  'Hybrid Flasks': 'flask',
+  'Utility Flasks': 'flask',
+  'Maps': 'map',
+  'Tinctures': 'tincture'
+};
+
 export function getStatDivisor(statId) {
   if (!statId) return 1;
   if (statId.endsWith('_per_minute') || statId.includes('_per_minute_')) return 60;
@@ -115,6 +152,65 @@ function roundStatNumber(value) {
   return Number(value.toFixed(2));
 }
 
+function indexExplicitStats(enStatsRaw) {
+  const explicitEntries = (enStatsRaw?.result || []).find((g) => g.id === 'explicit')?.entries || [];
+  const tradeExplicitIds = new Set(explicitEntries.map((e) => e.id));
+  const tradeExplicitByNormText = new Map();
+  for (const e of explicitEntries) {
+    const norm = normalizeStatTextKey(e.text);
+    if (!tradeExplicitByNormText.has(norm)) tradeExplicitByNormText.set(norm, e);
+  }
+  return { tradeExplicitIds, tradeExplicitByNormText };
+}
+
+// pureRaw: Map<tradeId, Map<category, mods[]>> -> the compact `tiers` format both games' dictionaries store.
+function encodeTiers(pureRaw, enFiltersRaw) {
+  // Encode into Layout A2 (profile-deduped compact tuples: [t, min, max, ilvl, genFlag]).
+  const profiles = [];
+  const profileMap = new Map();
+  const stats = {};
+  const usedCategories = new Set();
+
+  for (const [tradeId, byCat] of pureRaw.entries()) {
+    const catOut = {};
+    for (const [cat, list] of byCat.entries()) {
+      const dedup = Array.from(new Map(list.map((x) => [x.modId, x])).values());
+      dedup.sort((a, b) => {
+        if (b.ilvl !== a.ilvl) return b.ilvl - a.ilvl;
+        const scoreA = a.better >= 0 ? (a.min + a.max) / 2 : -(a.min + a.max) / 2;
+        const scoreB = b.better >= 0 ? (b.min + b.max) / 2 : -(b.min + b.max) / 2;
+        return scoreB - scoreA;
+      });
+      const counters = { P: 0, S: 0 };
+      const tuples = dedup.map((item) => {
+        counters[item.gen] = (counters[item.gen] || 0) + 1;
+        return [counters[item.gen], item.min, item.max, item.ilvl, item.gen === 'P' ? 0 : 1];
+      });
+      const key = JSON.stringify(tuples);
+      let pIdx = profileMap.get(key);
+      if (pIdx === undefined) {
+        pIdx = profiles.length;
+        profileMap.set(key, pIdx);
+        profiles.push(tuples);
+      }
+      catOut[cat] = pIdx;
+      usedCategories.add(cat);
+    }
+    stats[tradeId] = catOut;
+  }
+
+  const categories = {};
+  const typeGroup = (enFiltersRaw?.result || []).find((g) => g.id === 'type_filters');
+  const catFilter = (typeGroup?.filters || []).find((f) => f.id === 'category');
+  for (const opt of catFilter?.option?.options || []) {
+    if (opt?.id && opt?.text && usedCategories.has(opt.id)) {
+      categories[opt.text] = opt.id;
+    }
+  }
+
+  return { categories, profiles, stats };
+}
+
 export function buildTiersData({
   mods,
   modsByBase,
@@ -123,13 +219,7 @@ export function buildTiersData({
   enStatsRaw,
   enFiltersRaw
 }) {
-  const explicitEntries = (enStatsRaw?.result || []).find((g) => g.id === 'explicit')?.entries || [];
-  const tradeExplicitIds = new Set(explicitEntries.map((e) => e.id));
-  const tradeExplicitByNormText = new Map();
-  for (const e of explicitEntries) {
-    const norm = normalizeStatTextKey(e.text);
-    if (!tradeExplicitByNormText.has(norm)) tradeExplicitByNormText.set(norm, e);
-  }
+  const { tradeExplicitIds, tradeExplicitByNormText } = indexExplicitStats(enStatsRaw);
 
   const byGameStatId = buildEe2StatMap(ee2StatsText, tradeExplicitIds);
 
@@ -224,50 +314,126 @@ export function buildTiersData({
     }
   }
 
-  // Encode into Layout A2 (profile-deduped compact tuples: [t, min, max, ilvl, genFlag]).
-  const profiles = [];
-  const profileMap = new Map();
-  const stats = {};
-  const usedCategories = new Set();
+  return encodeTiers(pureRaw, enFiltersRaw);
+}
 
-  for (const [tradeId, byCat] of pureRaw.entries()) {
-    const catOut = {};
-    for (const [cat, list] of byCat.entries()) {
-      const dedup = Array.from(new Map(list.map((x) => [x.modId, x])).values());
-      dedup.sort((a, b) => {
-        if (b.ilvl !== a.ilvl) return b.ilvl - a.ilvl;
-        const scoreA = a.better >= 0 ? (a.min + a.max) / 2 : -(a.min + a.max) / 2;
-        const scoreB = b.better >= 0 ? (b.min + b.max) / 2 : -(b.min + b.max) / 2;
-        return scoreB - scoreA;
-      });
-      const counters = { P: 0, S: 0 };
-      const tuples = dedup.map((item) => {
-        counters[item.gen] = (counters[item.gen] || 0) + 1;
-        return [counters[item.gen], item.min, item.max, item.ilvl, item.gen === 'P' ? 0 : 1];
-      });
-      const key = JSON.stringify(tuples);
-      let pIdx = profileMap.get(key);
-      if (pIdx === undefined) {
-        pIdx = profiles.length;
-        profileMap.set(key, pIdx);
-        profiles.push(tuples);
+const POE1_EXCLUDED_TAG_RE = /not_for_sale|shaper|elder|crusader|eyrie|basilisk|adjudicator|influence/i;
+const POE1_ALLOWED_MOD_DOMAINS = new Set(['item', 'flask', 'abyss_jewel', 'jewel', 'area', 'misc', 'tincture']);
+
+// Sorted game stat ids joined by '|' -> Trade stat id.
+function buildStatTranslationsMap(statTranslations, tradeExplicitIds) {
+  const bySignature = new Map();
+  for (const entry of statTranslations || []) {
+    if (!Array.isArray(entry?.ids) || entry.ids.length === 0) continue;
+    if (!Array.isArray(entry.trade_stats)) continue;
+    const exp = entry.trade_stats.find((t) => t?.id && tradeExplicitIds.has(t.id));
+    if (!exp) continue;
+    const sig = [...entry.ids].sort().join('|');
+    if (!bySignature.has(sig)) bySignature.set(sig, exp.id);
+  }
+  return bySignature;
+}
+
+export function buildPoe1TiersData({
+  mods,
+  modsByBase,
+  baseItems,
+  statTranslations,
+  enStatsRaw,
+  enFiltersRaw
+}) {
+  const { tradeExplicitIds, tradeExplicitByNormText } = indexExplicitStats(enStatsRaw);
+
+  const bySignature = buildStatTranslationsMap(statTranslations, tradeExplicitIds);
+
+  const catMods = new Map();
+  for (const [clsName, tagSets] of Object.entries(modsByBase || {})) {
+    const tradeCat = CLASS_NAME_TO_TRADE1_CAT[clsName];
+    if (!tradeCat) continue;
+    if (!catMods.has(tradeCat)) catMods.set(tradeCat, new Map());
+    const catMap = catMods.get(tradeCat);
+
+    for (const [tagKey, info] of Object.entries(tagSets || {})) {
+      if (POE1_EXCLUDED_TAG_RE.test(tagKey)) continue;
+      const hasReleasedBase = (info.bases || []).some(
+        (bPath) => !baseItems?.[bPath]?.release_state || baseItems[bPath].release_state === 'released'
+      );
+      if (!hasReleasedBase) continue;
+
+      for (const gen of ['prefix', 'suffix']) {
+        for (const modGroup of Object.values(info.mods?.[gen] || {})) {
+          for (const modId of Object.keys(modGroup)) {
+            if (!catMap.has(modId) && mods?.[modId]) {
+              const mod = mods[modId];
+              if (mod.domain && !POE1_ALLOWED_MOD_DOMAINS.has(mod.domain)) continue;
+              if (mod.generation_type !== 'prefix' && mod.generation_type !== 'suffix') continue;
+              catMap.set(modId, mod);
+            }
+          }
+        }
       }
-      catOut[cat] = pIdx;
-      usedCategories.add(cat);
-    }
-    stats[tradeId] = catOut;
-  }
-
-  const categories = {};
-  const typeGroup = (enFiltersRaw?.result || []).find((g) => g.id === 'type_filters');
-  const catFilter = (typeGroup?.filters || []).find((f) => f.id === 'category');
-  for (const opt of catFilter?.option?.options || []) {
-    if (opt?.id && opt?.text && usedCategories.has(opt.id)) {
-      categories[opt.text] = opt.id;
     }
   }
 
-  return { categories, profiles, stats };
+  const pureRaw = new Map();
+  for (const [cat, modMap] of catMods.entries()) {
+    for (const [modId, mod] of modMap.entries()) {
+      const stats = mod.stats || [];
+      if (stats.length === 0) continue;
+
+      // Try exact stat_translations signature match first (handles both 1-stat and 2-stat dual damage / hybrid pairs).
+      const sig = stats.map((s) => s.id).sort().join('|');
+      let tradeId = bySignature.get(sig);
+      let primaryStat = null;
+      let maxPairStat = null;
+
+      if (stats.length === 2) {
+        const minStat = stats.find((s) => s.id.includes('minimum_'));
+        const maxStat = stats.find((s) => s.id.includes('maximum_'));
+        if (
+          minStat &&
+          maxStat &&
+          minStat !== maxStat &&
+          minStat.id.replace('minimum_', 'maximum_') === maxStat.id
+        ) {
+          primaryStat = minStat;
+          maxPairStat = maxStat;
+        }
+      } else if (stats.length === 1) {
+        primaryStat = stats[0];
+      }
+
+      if (!primaryStat) continue;
+
+      // Text fallback supports both 1-stat and 2-stat min/max range mods.
+      if (!tradeId && mod.text) {
+        tradeId = tradeExplicitByNormText.get(normalizeModTextForMatch(mod.text))?.id;
+      }
+      if (!tradeId) continue;
+
+      const div = getStatDivisor(primaryStat.id);
+      const minVal = maxPairStat
+        ? roundStatNumber((primaryStat.min + maxPairStat.min) / 2 / div)
+        : roundStatNumber(Math.min(primaryStat.min, primaryStat.max) / div);
+      const maxVal = maxPairStat
+        ? roundStatNumber((primaryStat.max + maxPairStat.max) / 2 / div)
+        : roundStatNumber(Math.max(primaryStat.min, primaryStat.max) / div);
+
+      if (!pureRaw.has(tradeId)) pureRaw.set(tradeId, new Map());
+      const byCat = pureRaw.get(tradeId);
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push({
+        modId,
+        gen: mod.generation_type === 'prefix' ? 'P' : 'S',
+        ilvl: mod.required_level,
+        min: minVal,
+        max: maxVal,
+        better: 1
+      });
+    }
+  }
+
+  return encodeTiers(pureRaw, enFiltersRaw);
 }
 
 const ONE_HANDED_MELEE_CATS = [
@@ -279,12 +445,27 @@ const ONE_HANDED_MELEE_CATS = [
   'weapon.spear',
   'weapon.flail'
 ];
+const POE1_ONE_HANDED_MELEE_CATS = [
+  'weapon.claw',
+  'weapon.dagger',
+  'weapon.runedagger',
+  'weapon.onesword',
+  'weapon.rapier',
+  'weapon.oneaxe',
+  'weapon.onemace'
+];
 const TWO_HANDED_MELEE_CATS = [
   'weapon.twosword',
   'weapon.twoaxe',
   'weapon.twomace',
   'weapon.warstaff',
   'weapon.talisman'
+];
+const POE1_TWO_HANDED_MELEE_CATS = [
+  'weapon.twosword',
+  'weapon.twoaxe',
+  'weapon.twomace',
+  'weapon.warstaff'
 ];
 const RANGED_WEAPON_CATS = ['weapon.bow', 'weapon.crossbow'];
 const CASTER_WEAPON_CATS = ['weapon.wand', 'weapon.sceptre', 'weapon.staff'];
@@ -294,6 +475,7 @@ const SHIELD_CATS = [
   'armour.crestshield',
   'armour.buckler'
 ];
+const JEWEL_CATS = ['jewel', 'jewel.base', 'jewel.abyss'];
 const ACCESSORY_CATS = ['accessory.amulet', 'accessory.belt', 'accessory.ring'];
 const ENDGAME_ITEM_CATS = ['map.waystone', 'map.tablet', 'sanctum.relic'];
 
@@ -303,8 +485,15 @@ const FOLD_GROUPS = [
     zh: '近戰武器',
     en: 'Melee Weapons'
   },
+  {
+    cats: [...POE1_ONE_HANDED_MELEE_CATS, ...POE1_TWO_HANDED_MELEE_CATS],
+    zh: '近戰武器',
+    en: 'Melee Weapons'
+  },
   { cats: ONE_HANDED_MELEE_CATS, zh: '單手近戰', en: '1H Melee' },
+  { cats: POE1_ONE_HANDED_MELEE_CATS, zh: '單手近戰', en: '1H Melee' },
   { cats: TWO_HANDED_MELEE_CATS, zh: '雙手近戰', en: '2H Melee' },
+  { cats: POE1_TWO_HANDED_MELEE_CATS, zh: '雙手近戰', en: '2H Melee' },
   { cats: SHIELD_CATS, zh: '盾牌', en: 'Shields' },
   { cats: CASTER_WEAPON_CATS, zh: '法術武器', en: 'Caster Weapons' },
   { cats: ACCESSORY_CATS, zh: '飾品', en: 'Accessories' }
@@ -364,14 +553,18 @@ function getCategoryMeta(dict) {
   const filterValid = (list) => list.filter((id) => validIds.has(id));
   const aggregateMap = new Map([
     ['any weapon', byPrefix['weapon.']],
-    ['any one-handed melee weapon', filterValid(ONE_HANDED_MELEE_CATS)],
-    ['any two-handed melee weapon', filterValid(TWO_HANDED_MELEE_CATS)],
+    ['any one-handed melee weapon', filterValid([...new Set([...ONE_HANDED_MELEE_CATS, ...POE1_ONE_HANDED_MELEE_CATS])])],
+    ['any two-handed melee weapon', filterValid([...new Set([...TWO_HANDED_MELEE_CATS, ...POE1_TWO_HANDED_MELEE_CATS])])],
+    ['any one-handed sword', filterValid(['weapon.onesword', 'weapon.rapier'])],
+    ['any dagger', filterValid(['weapon.dagger', 'weapon.runedagger'])],
+    ['any staff', filterValid(['weapon.staff', 'weapon.warstaff'])],
     ['any ranged weapon', filterValid(RANGED_WEAPON_CATS)],
     ['any caster weapon', filterValid(CASTER_WEAPON_CATS)],
     ['any armour', byPrefix['armour.']],
-    ['any shield', filterValid(SHIELD_CATS)],
+    ['any shield', filterValid(['armour.shield', ...SHIELD_CATS])],
     ['any accessory', byPrefix['accessory.']],
-    ['any flask', byPrefix['flask.']],
+    ['any jewel', filterValid(JEWEL_CATS)],
+    ['any flask', byPrefix['flask.'].length ? byPrefix['flask.'] : filterValid(['flask'])],
     ['any endgame item', filterValid(ENDGAME_ITEM_CATS)]
   ]);
 

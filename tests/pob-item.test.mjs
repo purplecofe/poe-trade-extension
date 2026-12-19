@@ -51,3 +51,41 @@ test('invalid input and non-equipment return null', () => {
   assert.equal(tradeItemToPobText({ rarity: 'Currency', typeLine: 'Exalted Orb', baseType: 'Exalted Orb' }), null);
   assert.equal(tradeItemToPobText({ rarity: 'Gem', typeLine: 'Spark', baseType: 'Spark' }), null);
 });
+
+test('PoE1 tradeItemToPobText preserves socket colors/links, crafted/fractured flags, influences, and skips Rune lines', () => {
+  const poe1Boots = {
+    rarity: 'Rare',
+    name: 'Plague Stride',
+    typeLine: 'Satin Slippers',
+    baseType: 'Satin Slippers',
+    ilvl: 84,
+    properties: [{ name: 'Quality', values: [['+20%', 1]] }],
+    sockets: [
+      { group: 0, sColour: 'B' },
+      { group: 0, sColour: 'G' },
+      { group: 1, sColour: 'R' },
+      { group: 1, sColour: 'A' }
+    ],
+    socketedItems: [
+      { socket: 0, typeLine: 'Grace' },
+      { socket: 3, typeLine: 'Murderous Eye Jewel' }
+    ],
+    explicitMods: [
+      { description: '+110 to maximum Life', domain: 'explicit' },
+      { description: '30% increased Movement Speed', flags: { crafted: true }, domain: 'crafted' },
+      { description: '+40% to Fire Resistance', flags: { fractured: true }, domain: 'fractured' }
+    ],
+    crucibleMods: [{ description: '32% increased Spell Damage' }],
+    influences: { shaper: true },
+    corrupted: true
+  };
+  const out = tradeItemToPobText(poe1Boots, 'poe1');
+  assert.ok(out.includes('Sockets: B-G R-A'));
+  assert.ok(!out.includes('Rune:'));
+  assert.ok(out.includes('Implicits: 0'));
+  assert.ok(out.includes('{crafted}30% increased Movement Speed'));
+  assert.ok(out.includes('{fractured}+40% to Fire Resistance'));
+  assert.ok(out.includes('{crucible}32% increased Spell Damage'));
+  assert.ok(out.includes('Shaper Item'));
+  assert.ok(out.includes('Corrupted'));
+});

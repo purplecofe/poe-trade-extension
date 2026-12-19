@@ -1,0 +1,84 @@
+{
+  "league": "Hardcore",
+  "data": {
+    "core": {
+      "items": [
+        {
+          "id": "chaos",
+          "name": "Chaos Orb",
+          "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+          "category": "Currency",
+          "detailsId": "chaos-orb"
+        },
+        {
+          "id": "divine",
+          "name": "Divine Orb",
+          "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+          "category": "Currency",
+          "detailsId": "divine-orb"
+        }
+      ],
+      "rates": {
+        "divine": 0.004167
+      },
+      "primary": "chaos",
+      "secondary": "divine"
+    },
+    "lines": [
+      {
+        "id": "chaos",
+        "primaryValue": 1,
+        "volumePrimaryValue": 40,
+        "maxVolumeCurrency": "divine",
+        "maxVolumeRate": 240,
+        "sparkline": {
+          "totalChange": 6.39,
+          "data": [
+            0,
+            null,
+            -5.43,
+            2.68,
+            null,
+            5.95,
+            6.39
+          ]
+        }
+      },
+      {
+        "id": "divine",
+        "primaryValue": 240,
+        "volumePrimaryValue": 40,
+        "maxVolumeCurrency": "chaos",
+        "maxVolumeRate": 0.004167,
+        "sparkline": {
+          "totalChange": -6.01,
+          "data": [
+            0,
+            null,
+            5.74,
+            -2.61,
+            null,
+            -5.61,
+            -6.01
+          ]
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "chaos",
+        "name": "Chaos Orb",
+        "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+        "category": "Currency",
+        "detailsId": "chaos-orb"
+      },
+      {
+        "id": "divine",
+        "name": "Divine Orb",
+        "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+        "category": "Currency",
+        "detailsId": "divine-orb"
+      }
+    ]
+  }
+}

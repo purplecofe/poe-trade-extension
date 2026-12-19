@@ -1,0 +1,24 @@
+<PathOfBuilding>
+  <Build level="90" targetVersion="3_0" className="Marauder" ascendClassName="Juggernaut" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="Default" treeVersion="3_30" classId="1" ascendClassId="1" nodes="47175,32763,8001">
+      <Sockets><Socket nodeId="32763" itemId="1"/></Sockets>
+    </Spec>
+  </Tree>
+  <Skills activeSkillSet="1"><SkillSet id="1"/></Skills>
+  <Items activeItemSet="1">
+    <Item id="1">
+Rarity: UNIQUE
+Lethal Pride
+Timeless Jewel
+Limited to: 1 Historic
+Radius: Large
+Implicits: 0
+Commanded leadership over 14250 warriors under Kaom
+Passives in radius are Conquered by the Karui
+Historic
+    </Item>
+    <ItemSet id="1"/>
+  </Items>
+  <Config/>
+</PathOfBuilding>

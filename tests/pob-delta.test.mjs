@@ -157,3 +157,24 @@ test('weapon core keys prioritize DPS, speed, and crit chance', () => {
   assert.ok(keys.has('Speed'));
   assert.ok(keys.has('CritChance'));
 });
+
+test('PoE1 dynamic resist cap warnings, slot labels, and omit-if-zero PoE1/PoE2 stats', () => {
+  const poe1Base = stats({
+    FireRes: 80, FireResMax: 80,
+    ColdRes: 75, ColdResMax: 75,
+    LightningRes: 75, LightningResMax: 75,
+    ChaosRes: 75, ChaosResMax: 75,
+    Spirit: 0, SpiritUnreserved: 0,
+    SpellSuppression: 100, SpellBlock: 50, ManaUnreserved: 240
+  });
+  const poe1Next = { ...poe1Base, FireRes: 76, SpellSuppression: 85 };
+  const d = computeSlotDelta(poe1Base, { slot: 'Jewel 32763', stats: poe1Next }, { type: 'Jewel', isWeapon: false });
+  assert.equal(d.slotLabel, '珠寶槽 32763');
+  assert.equal(slotLabel('Abyssal Socket 1'), '深淵槽 1');
+  assert.ok(d.warnings.some((w) => w.includes('火焰抗性跌破上限（80% → 76%）')));
+  const allRows = [...d.coreRows, ...d.detailRows];
+  assert.ok(allRows.some((r) => r.key === 'SpellSuppression'));
+  assert.ok(allRows.some((r) => r.key === 'ManaUnreserved'));
+  assert.ok(!allRows.some((r) => r.key === 'Spirit'));
+  assert.ok(!allRows.some((r) => r.key === 'SpiritUnreserved'));
+});

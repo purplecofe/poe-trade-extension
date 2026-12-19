@@ -92,3 +92,26 @@ test('normalizeLeagueName strips poe2 prefixes and rejects bare poe2 slug', () =
   assert.equal(normalizeLeagueName('poe2'), '');
   assert.equal(normalizeLeagueName('Conquerors of Wraeclast'), 'Conquerors of Wraeclast');
 });
+
+test('formatEquivalentPrice uses Chaos/Div dual pair for PoE1 including Hardcore without exalted', () => {
+  const poe1Covens = {
+    league: 'Covens',
+    primary: 'chaos',
+    ratesToPrimary: { chaos: 1, divine: 235.4, exalted: 1.28 },
+    fetchedAt: 1000,
+    status: 'ok'
+  };
+  assert.equal(formatEquivalentPrice({ amount: 1, currency: 'divine' }, poe1Covens, 'dual', 'poe1'), '≈ 235 Chaos');
+  assert.equal(formatEquivalentPrice({ amount: 100, currency: 'chaos' }, poe1Covens, 'dual', 'poe1'), '≈ 0.42 Div');
+
+  const poe1Hardcore = {
+    league: 'Hardcore',
+    primary: 'chaos',
+    ratesToPrimary: { chaos: 1, divine: 241 },
+    fetchedAt: 1000,
+    status: 'ok'
+  };
+  assert.equal(formatEquivalentPrice({ amount: 2, currency: 'divine' }, poe1Hardcore, 'dual', 'poe1'), '≈ 482 Chaos');
+  // PoE2 default stays Ex/Div
+  assert.equal(formatEquivalentPrice({ amount: 1, currency: 'divine' }, poe1Covens, 'dual'), '≈ 184 Ex');
+});

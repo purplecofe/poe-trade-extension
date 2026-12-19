@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { tradeItemToPobText } from '../src/core/pob-item.js';
 import { stripPoeMarkup } from '../src/core/translator.js';
 import { createPobRuntime } from '../src/pob/pob-runtime.js';
-import { engineIsCurrent } from '../scripts/pob/build-engine.mjs';
+import { engineIsCurrentForGame } from '../scripts/pob/build-engine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = path.join(ROOT, '.cache/pob/engine');
@@ -16,7 +16,7 @@ const { cases } = JSON.parse(fs.readFileSync(fixture('pob-trade-items.json'), 'u
 const golden = JSON.parse(fs.readFileSync(fixture('pob-engine-golden.json'), 'utf8'));
 const entries = cases.map((c) => ({ id: c.why, text: tradeItemToPobText(c.item) }));
 
-const skip = (await engineIsCurrent()) ? false : 'PoB engine missing or stale; run `npm run build:pob`';
+const skip = (await engineIsCurrentForGame('poe2')) ? false : 'PoB engine missing or stale; run `npm run build:pob`';
 
 let runtimePromise;
 function runtime() {

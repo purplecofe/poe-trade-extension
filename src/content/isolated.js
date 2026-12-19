@@ -4,11 +4,13 @@ import {
   POE2ZH_ISOLATED_SOURCE,
   RUNTIME_TYPES,
   STORAGE_KEYS,
+  getStorageKeysForGame,
   isValidBridgeMessage,
   normalizeDisplayMode,
   openTradeSearch
 } from '../core/protocol.js';
-import { detectLeagueFromUrl, detectSearchSlugFromUrl } from '../core/trade-site.js';
+import { getCurrencyTargetCycle } from '../core/currency.js';
+import { detectLeagueFromUrl, detectSearchSlugFromUrl, resolveTradeGame } from '../core/trade-site.js';
 import { extractActiveFilters } from '../core/highlighter.js';
 import { buildBilingualSearchPayload, normalizeFetchedEntry } from '../core/translator.js';
 import { summarizeQueryTitle } from '../core/bookmarks-history.js';
@@ -70,13 +72,18 @@ async function init() {
   const tradeRoot = await waitForTradeRoot();
   if (!tradeRoot) return;
 
-  const initResp = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.GET_INIT_STATE });
+  const currentGame = resolveTradeGame(window.location.href);
+  const gameKeys = getStorageKeysForGame(currentGame);
+  // Every message names this page's game; the service worker falls back to PoE2 without it.
+  const send = (type, payload) => chrome.runtime.sendMessage({ ...payload, type, game: currentGame });
+
+  const initResp = await send(RUNTIME_TYPES.GET_INIT_STATE);
   if (!initResp?.ok) return;
 
   // The saved build's summary is all the 比較 buttons need, so read it without waiting for the engine.
-  const pobStoredPromise = chrome.storage.local.get(STORAGE_KEYS.POB_BUILD);
-  // Preload PoB: start the engine and load the saved build while the user is still looking at results.
-  const pobPreloadPromise = chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_PRELOAD });
+  const pobStoredPromise = chrome.storage.local.get(gameKeys.pobBuild);
+  // Preload PoB: start the engine for this game and load the saved build while the user is still looking at results.
+  const pobPreloadPromise = send(RUNTIME_TYPES.POB_PRELOAD);
 
   let settings = initResp.settings;
   let dictionary = initResp.dictionary;
@@ -116,11 +123,7 @@ async function init() {
   async function refreshRates(league, forceRefresh = false) {
     if (!chrome.runtime?.id) return;
     currentLeague = league || detectLeagueFromUrl(window.location.href);
-    const res = await chrome.runtime.sendMessage({
-      type: RUNTIME_TYPES.GET_CURRENCY_RATES,
-      league: currentLeague,
-      forceRefresh
-    });
+    const res = await send(RUNTIME_TYPES.GET_CURRENCY_RATES, { league: currentLeague, forceRefresh });
     if (res?.ok) {
       currentRates = res.rates;
       drawer.update({ currentLeague, rates: currentRates });
@@ -145,7 +148,8 @@ async function init() {
           leagueRates: currentRates,
           settings,
           dict: dictionary,
-          win: window
+          win: window,
+          game: currentGame
         });
         patchPobButtons();
       } while (patchDirty);
@@ -169,17 +173,14 @@ async function init() {
   async function changeSettings(patch) {
     const repatched = applySettings({ ...settings, ...patch });
     if (chrome.runtime?.id) {
-      await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.SAVE_SETTINGS, settings: patch });
+      await send(RUNTIME_TYPES.SAVE_SETTINGS, { settings: patch });
     }
     await repatched;
   }
 
   async function recordSearch(search) {
     lastCapturedSearch = search;
-    const res = await chrome.runtime.sendMessage({
-      type: RUNTIME_TYPES.ADD_HISTORY,
-      entry: search
-    });
+    const res = await send(RUNTIME_TYPES.ADD_HISTORY, { entry: search });
     if (res?.ok) history = res.history;
     drawer.update({ currentSearch: search, history });
   }
@@ -193,18 +194,19 @@ async function init() {
 
   const drawer = createShadowDrawer({
     doc: document,
+    game: currentGame,
     onSettingsChange: changeSettings,
     onBookmarksChange: async (nextBookmarks, importedHistory = null) => {
       bookmarks = nextBookmarks;
-      await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.SAVE_BOOKMARKS, bookmarks });
+      await send(RUNTIME_TYPES.SAVE_BOOKMARKS, { bookmarks });
       if (Array.isArray(importedHistory)) {
-        await chrome.storage.local.set({ [STORAGE_KEYS.HISTORY]: importedHistory });
+        await chrome.storage.local.set({ [gameKeys.history]: importedHistory });
         history = importedHistory;
       }
       drawer.update({ bookmarks, history });
     },
     onClearHistory: async () => {
-      const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.CLEAR_HISTORY });
+      const res = await send(RUNTIME_TYPES.CLEAR_HISTORY);
       if (res?.ok) {
         history = [];
         drawer.update({ history });
@@ -240,6 +242,7 @@ async function init() {
     pobModal.open({
       name: pobItems.get(id).name,
       meta: pobBuild?.meta,
+      buildWarnings: pobBuild?.warnings || null,
       summary: pobById.get(id)
     });
   }
@@ -248,10 +251,7 @@ async function init() {
     const buildId = pobBuild.id;
     pobById.set(id, { status: 'pending' });
     patchPobButtons();
-    const res = await chrome.runtime.sendMessage({
-      type: RUNTIME_TYPES.POB_COMPARE,
-      entries: [{ id, text: pobItems.get(id).text }]
-    });
+    const res = await send(RUNTIME_TYPES.POB_COMPARE, { entries: [{ id, text: pobItems.get(id).text }] });
     if (pobBuild?.id !== buildId) return; // the build changed while PoB was computing
     if (res?.ok && res.buildId !== buildId) {
       // Another tab switched the build; the storage listener applies it and resets the buttons.
@@ -275,7 +275,7 @@ async function init() {
 
   async function importPobBuild(code) {
     drawer.update({ pobBusy: pobBuild ? '匯入中…' : '匯入中（首次啟動 PoB 約需數秒）…', pobError: '' });
-    const res = await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_SET_BUILD, code });
+    const res = await send(RUNTIME_TYPES.POB_SET_BUILD, { code });
     if (!res?.ok) {
       drawer.update({ pobBusy: '', pobError: res?.error || '匯入失敗' });
       return;
@@ -287,7 +287,7 @@ async function init() {
   }
 
   async function clearPobBuild() {
-    await chrome.runtime.sendMessage({ type: RUNTIME_TYPES.POB_CLEAR_BUILD });
+    await send(RUNTIME_TYPES.POB_CLEAR_BUILD);
     if (pobBuild) setPobBuild(null);
   }
 
@@ -328,7 +328,7 @@ async function init() {
   document.addEventListener('click', async (event) => {
     const badge = event.target?.closest?.('.poe2zh-price-eq');
     if (!badge) return;
-    const order = ['dual', 'exalted', 'divine', 'chaos'];
+    const order = getCurrencyTargetCycle(currentGame);
     const nextTarget = order[(order.indexOf(settings.currencyTarget || 'dual') + 1) % order.length];
     await changeSettings({ currencyTarget: nextTarget });
   });
@@ -379,7 +379,7 @@ async function init() {
         const normalized = normalizeFetchedEntry(rawEntry);
         if (normalized?.id) {
           itemsById.set(normalized.id, normalized);
-          const text = tradeItemToPobText(rawEntry.item);
+          const text = tradeItemToPobText(rawEntry.item, currentGame);
           const name = [rawEntry.item.name, rawEntry.item.typeLine].filter(Boolean).join(' ');
           if (text) pobItems.set(normalized.id, { name, text });
         }
@@ -429,8 +429,8 @@ async function init() {
     if (nextSettings && Object.keys(nextSettings).some((k) => nextSettings[k] !== settings[k])) {
       await applySettings({ ...settings, ...nextSettings });
     }
-    if (STORAGE_KEYS.POB_BUILD in changes) {
-      const next = changes[STORAGE_KEYS.POB_BUILD].newValue || null;
+    if (gameKeys.pobBuild in changes) {
+      const next = changes[gameKeys.pobBuild].newValue || null;
       // Another tab imported or removed a build; this tab's own change was already applied.
       if ((next?.id || null) !== (pobBuild?.id || null)) {
         setPobBuild(next);
@@ -439,14 +439,17 @@ async function init() {
         drawer.update({ pobBuild });
       }
     }
-    if (changes[STORAGE_KEYS.DICTIONARY]?.newValue) {
-      dictionary = changes[STORAGE_KEYS.DICTIONARY].newValue;
-      syncSearchIndexToMainWorld(dictionary);
-      for (const root of getUiRoots(tradeRoot)) {
-        patchUiLabels(document, root, dictionary, settings);
+    if (gameKeys.dictOverlay in changes) {
+      const refreshed = await send(RUNTIME_TYPES.GET_INIT_STATE);
+      if (refreshed?.ok && refreshed.dictionary) {
+        dictionary = refreshed.dictionary;
+        syncSearchIndexToMainWorld(dictionary);
+        for (const root of getUiRoots(tradeRoot)) {
+          patchUiLabels(document, root, dictionary, settings);
+        }
+        patchInputPlaceholders(tradeRoot, dictionary, settings);
+        patchStatFilterTiers(document, tradeRoot, dictionary, settings);
       }
-      patchInputPlaceholders(tradeRoot, dictionary, settings);
-      patchStatFilterTiers(document, tradeRoot, dictionary, settings);
     }
   });
 
@@ -517,7 +520,7 @@ async function init() {
 
   observer.observe(tradeRoot, { childList: true, subtree: true, characterData: true });
   (async () => {
-    const build = (await pobStoredPromise)[STORAGE_KEYS.POB_BUILD];
+    const build = (await pobStoredPromise)[gameKeys.pobBuild];
     if (build && !pobBuild) setPobBuild(build);
     const res = await pobPreloadPromise;
     if (res && !res.ok) drawer.update({ pobError: `PoB 引擎無法啟動：${res.error}` });

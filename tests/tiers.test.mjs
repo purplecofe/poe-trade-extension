@@ -529,3 +529,24 @@ test('patchStatFilterTiers mounts .poe2zh-tier-wrap as sibling before min cell w
   assert.equal(wrap.nextSibling, minCell);
   assert.equal(minCell.querySelector('.poe2zh-tier-select'), null);
 });
+
+test('PoE1 dictionary.tiers resolves local weapon phys, attack phys, body armour life, and spell suppression', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+  const swordPhys = lookupStatTiers('Adds # to # Physical Damage (Local)', 'weapon.onesword', poe1Dict);
+  assert.equal(swordPhys?.statId, 'explicit.stat_1940865751');
+  assert.ok(swordPhys.tiers.length >= 6);
+
+  const ringPhys = lookupStatTiers('Adds # to # Physical Damage to Attacks', 'accessory.ring', poe1Dict);
+  assert.equal(ringPhys?.statId, 'explicit.stat_3032590688');
+  assert.ok(ringPhys.tiers.length >= 6);
+
+  const chestLife = lookupStatTiers('+# to maximum Life', 'armour.chest', poe1Dict);
+  assert.equal(chestLife?.statId, 'explicit.stat_3299347043');
+  assert.ok(chestLife.tiers[0].min >= 170);
+
+  const shieldCat = resolveCategoryFilter('Shield', poe1Dict);
+  assert.deepEqual(shieldCat, ['armour.shield']);
+  assert.deepEqual(resolveCategoryFilter('Any One-Handed Sword', poe1Dict), ['weapon.onesword']);
+  assert.deepEqual(resolveCategoryFilter('Rapier', poe1Dict), ['weapon.rapier']);
+  assert.deepEqual(resolveCategoryFilter('Rune Dagger', poe1Dict), ['weapon.runedagger']);
+});
