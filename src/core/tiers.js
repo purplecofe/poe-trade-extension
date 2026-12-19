@@ -391,6 +391,33 @@ export function resolveCategoryId(enCategoryLabel, dict) {
   return null;
 }
 
+// Category IDs that group several item classes; dict.tiers.categories only lists classes that have tiers.
+const CATEGORY_GROUP_LABELS = {
+  weapon: '武器',
+  'weapon.onemelee': '單手近戰武器',
+  'weapon.twomelee': '雙手近戰武器',
+  'weapon.ranged': '遠程武器',
+  'weapon.caster': '法術武器',
+  armour: '防具',
+  'armour.shield': '盾牌',
+  accessory: '飾品',
+  gem: '寶石',
+  jewel: '珠寶',
+  flask: '藥劑',
+  map: '終局物品',
+  'map.waystone': '換界石',
+  currency: '通貨'
+};
+
+// Label for a category ID such as "armour.boots"; unknown IDs fall back to their parent group, then ''.
+export function getCategoryLabel(catId, dict) {
+  if (typeof catId !== 'string') return '';
+  if (CATEGORY_GROUP_LABELS[catId]) return CATEGORY_GROUP_LABELS[catId];
+  const en = getCategoryMeta(dict)?.byId.get(catId)?.en;
+  if (en) return dict.ui?.[en] || en;
+  return CATEGORY_GROUP_LABELS[catId.split('.')[0]] || '';
+}
+
 export function resolveCategoryFilter(enCategoryLabel, dict) {
   if (!enCategoryLabel) return null;
   const trimmed = String(enCategoryLabel).trim();

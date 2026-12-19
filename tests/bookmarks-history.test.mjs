@@ -69,6 +69,23 @@ test('summarizeQueryTitle generates Chinese stat summary from search payload', (
   assert.ok(title.includes('最大生命'));
 });
 
+test('summarizeQueryTitle shows category names instead of raw category IDs', () => {
+  const titleFor = (option) =>
+    summarizeQueryTitle(
+      { query: { filters: { type_filters: { filters: { category: { option } } } } } },
+      dict
+    );
+  assert.equal(titleFor('armour.boots'), '鞋子');
+  assert.equal(titleFor('accessory.ring'), '戒指');
+  assert.equal(titleFor('weapon'), '武器');
+  assert.equal(titleFor('gem.somethingnew'), '寶石');
+  assert.equal(titleFor('unknown.category'), '市集搜尋');
+  for (const id of Object.values(dict.tiers.categories)) {
+    assert.notEqual(titleFor(id), id);
+    assert.notEqual(titleFor(id), '市集搜尋');
+  }
+});
+
 test('exportUserData and validateAndParseImport round-trip and reject malformed JSON', () => {
   let state = createDefaultBookmarksState();
   state = addBookmark(state, {

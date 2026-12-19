@@ -1,5 +1,5 @@
 import { MAX_HISTORY_ITEMS } from './protocol.js';
-import { translateUiLabel } from './translator.js';
+import { getCategoryLabel } from './tiers.js';
 
 export const DEFAULT_FOLDER_ID = 'default';
 
@@ -106,9 +106,8 @@ export function summarizeQueryTitle(payload, dict) {
   }
 
   const category = query.filters?.type_filters?.filters?.category?.option;
-  if (category) {
-    parts.push(translateUiLabel(category, dict) || category);
-  }
+  const categoryLabel = getCategoryLabel(category, dict);
+  if (categoryLabel) parts.push(categoryLabel);
 
   const statNames = [];
   for (const group of query.stats || []) {
