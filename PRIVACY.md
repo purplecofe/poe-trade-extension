@@ -43,7 +43,7 @@ These requests do not include your personal information, account credentials, bo
 If the Extension's data practices change in a future release, this policy will be updated with a revised "Last updated" date before the update is published to the Chrome Web Store.
 
 ### Contact
-For privacy questions or concerns, please contact: `[YOUR_EMAIL@example.com]` (or open an issue at your GitHub repository URL).
+For privacy questions or concerns, please leave a comment on the page where this policy is published.
 
 ---
 
@@ -86,4 +86,4 @@ For privacy questions or concerns, please contact: `[YOUR_EMAIL@example.com]` (o
 若未來版本的資料處理方式有所變更，我們會在發布至 Chrome Web Store 前更新本政策及上方的「最後更新日期」。
 
 ### 聯絡方式
-若對本隱私權政策有任何疑問，請聯絡：`[YOUR_EMAIL@example.com]`（或於你的 GitHub 儲存庫提交 Issue）。
+若對本隱私權政策有任何疑問，請在本政策的發布頁面留言。
