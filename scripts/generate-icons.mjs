@@ -33,4 +33,5 @@ try {
   await browser.close();
 }
 await fs.writeFile(path.join(ROOT, 'store-assets', 'logo.svg'), LOGO);
+await fs.copyFile(path.join(icons, 'icon-128.png'), path.join(ROOT, 'store-assets', 'real-ui', 'store-icon-128x128.png'));
 console.log(`Wrote icons to ${icons}`);
