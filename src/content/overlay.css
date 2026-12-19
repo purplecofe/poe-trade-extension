@@ -273,22 +273,6 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   padding: 1px 2px;
   background: rgba(20, 23, 31, 0.94);
   border-radius: 3px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease-out;
-}
-
-[data-poe2zh-qf="1"]:hover > .poe2zh-qf-wrap,
-[data-poe2zh-qf="1"]:focus-within > .poe2zh-qf-wrap {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) {
-  .poe2zh-qf-wrap {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .poe2zh-qf-btn {
@@ -319,14 +303,26 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   }
 }
 
+.poe2zh-qf-add {
+  background: #17271d;
+  border-color: #3d7a4c;
+  color: #6cc97f;
+}
+
 .poe2zh-qf-add:hover {
-  background: #1f3326;
+  background: #1f3d29;
   border-color: #6cc97f;
   color: #a7f0b6;
 }
 
+.poe2zh-qf-not {
+  background: #2b1818;
+  border-color: #8c443c;
+  color: #e07a6a;
+}
+
 .poe2zh-qf-not:hover {
-  background: #381e1d;
+  background: #42201f;
   border-color: #e07a6a;
   color: #ffb3a7;
 }
@@ -356,7 +352,6 @@ html.poe2zh-fx-on .poe2zh-price-eq {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .poe2zh-qf-wrap,
   .poe2zh-qf-btn {
     transition: none;
   }

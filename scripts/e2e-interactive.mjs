@@ -1326,6 +1326,18 @@ async function main() {
     });
     const qfRow = page.locator('.resultset > div.row').first();
     const moveMod = qfRow.locator('[data-poe2zh-qf="1"]:has([data-poe2zh-stat-id="explicit.stat_2250533757"])');
+    const qfDefaultStyle = await moveMod.evaluate((el) => {
+      const wrap = el.querySelector('.poe2zh-qf-wrap');
+      const addBtn = el.querySelector('.poe2zh-qf-add');
+      const notBtn = el.querySelector('.poe2zh-qf-not');
+      const wrapStyle = wrap ? getComputedStyle(wrap) : null;
+      return {
+        opacity: wrapStyle?.opacity ?? null,
+        pointerEvents: wrapStyle?.pointerEvents ?? null,
+        addColor: addBtn ? getComputedStyle(addBtn).color : null,
+        notColor: notBtn ? getComputedStyle(notBtn).color : null
+      };
+    });
     await moveMod.hover();
     await page.waitForTimeout(200);
     const qfHoverOpacity = await moveMod.locator('.poe2zh-qf-wrap').evaluate((el) => getComputedStyle(el).opacity);
@@ -1420,6 +1432,7 @@ async function main() {
 
     report.quickFilter = {
       qfDrawerCollapsed,
+      qfDefaultStyle,
       qfHoverOpacity,
       qfAfterAdd,
       qfAfterDup,
@@ -1436,6 +1449,10 @@ async function main() {
     );
     if (
       !qfDrawerCollapsed ||
+      qfDefaultStyle.opacity !== '1' ||
+      qfDefaultStyle.pointerEvents !== 'auto' ||
+      qfDefaultStyle.addColor !== 'rgb(108, 201, 127)' ||
+      qfDefaultStyle.notColor !== 'rgb(224, 122, 106)' ||
       qfHoverOpacity !== '1' ||
       andFilters.length !== 1 ||
       andFilters[0]?.id !== 'explicit.stat_2250533757' ||
