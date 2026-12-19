@@ -39,7 +39,7 @@ h2, p { margin: 0; }
 @media (max-width: 1599px) {
   .backdrop.open { display: block; }
 }
-.toggle-tab, .drawer, .page-toast {
+.drawer, .page-toast {
   font-family: "Inter Tight", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   font-size: 13px;
   line-height: 1.5;
@@ -49,15 +49,20 @@ h2, p { margin: 0; }
   right: 0;
   top: 130px;
   z-index: 2147483640;
-  width: 48px;
-  height: 36px;
-  background: #f3f3f0;
-  color: #0b0b0b;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px 0 0 8px;
+  background: #e5b453;
+  color: #0f0f10;
+  box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.4);
+  transition: background-color 120ms ease-out;
 }
-.toggle-tab:hover { background: #fff; }
+.toggle-tab svg { display: block; }
+.toggle-tab:hover { background: #efc264; }
+.toggle-tab:focus-visible { outline: 2px solid #f3f3f0; outline-offset: 2px; }
 .drawer {
   position: fixed;
   top: 0;
@@ -446,6 +451,29 @@ export function createShadowDrawer({
     }
     path.setAttribute('d', d);
     svg.appendChild(path);
+    return svg;
+  }
+
+  function brandIcon(size) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(ns, 'svg');
+    for (const [k, v] of Object.entries({
+      width: size,
+      height: size,
+      viewBox: '0 0 96 96',
+      fill: 'currentColor',
+      'aria-hidden': 'true'
+    })) {
+      svg.setAttribute(k, v);
+    }
+    for (const d of [
+      'M48 9 59 20 48 31 37 20Z',
+      'M14 35H82V45H53V52H76V76H66V62H53V87H43V62H30V76H20V52H43V45H14Z'
+    ]) {
+      const path = doc.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
     return svg;
   }
 
@@ -1039,14 +1067,18 @@ export function createShadowDrawer({
     onClick: () => setDrawerOpen(false)
   });
 
-  const tabBtnEl = el('button', {
-    type: 'button',
-    className: 'toggle-tab',
-    textContent: '助手',
-    title: 'PoE2 繁中助手',
-    'aria-expanded': 'false',
-    onClick: () => setDrawerOpen(!state.open)
-  });
+  const tabBtnEl = el(
+    'button',
+    {
+      type: 'button',
+      className: 'toggle-tab',
+      title: 'PoE Trade 繁中助手',
+      'aria-label': 'PoE Trade 繁中助手',
+      'aria-expanded': 'false',
+      onClick: () => setDrawerOpen(!state.open)
+    },
+    [brandIcon(34)]
+  );
 
   const tabsEl = el('div', { className: 'tabs' });
   const closeBtnEl = el(
