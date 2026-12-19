@@ -36,21 +36,24 @@ PoE2 Trade 繁體中文化與交易助手
 #### 備註
 - 本擴充功能為社群開發的第三方工具，非 Grinding Gear Games 官方產品，僅在 `https://www.pathofexile.com/trade2/*` 與 `https://pathofexile2.com/trade/*` 頁面運作。
 
+## Single Purpose Statement
+Provides Traditional Chinese localization, trading utilities (bookmarks, history, highlights, currency equivalents, quick filters), and local Path of Building 2 item comparisons for the official Path of Exile 2 trade websites.
+
 ## Permissions Justification
 
-- `storage`: Stores user display preferences, localized trade dictionary cache, per-league currency rate caches, saved search bookmarks, search history, and imported PoB build codes/summaries locally in the browser.
+- `storage`: Stores user display preferences, localized trade dictionary cache, per-league currency rate caches, saved search bookmarks, search history, and user-pasted PoB2 build codes/summaries strictly locally in the browser (`chrome.storage.local`).
 - `alarms`: Schedules periodic cleanup of expired currency rate caches and rate-limit cooldown timestamps in the background.
 - `offscreen`: Hosts a hidden offscreen document running a Web Worker with the bundled Path of Building 2 WebAssembly engine (`wasmoon` / Lua) to perform local item-comparison calculations without blocking the trade page or exceeding service worker constraints.
 
 ### Content Security Policy Note
-- `'wasm-unsafe-eval'`: Required by the bundled Path of Building 2 WebAssembly engine to instantiate and execute local build/item comparison calculations offline inside the extension's offscreen worker. No remote code is fetched or evaluated.
+- `'wasm-unsafe-eval'`: Required by the bundled Path of Building 2 WebAssembly engine to instantiate and execute local build/item comparison calculations offline inside the extension's offscreen worker. No remote code is fetched, loaded, or evaluated.
 
 ### Host Permissions Justification
-- `https://www.pathofexile.com/trade2/*`: Injects localization overlays, search bookmarks drawer, mod highlights, currency equivalent badges, quick-filter buttons, tier selectors, and the PoB comparison modal directly onto the official Path of Exile 2 trade website.
-- `https://pathofexile2.com/trade/*`: Injects the same localization overlays and trading utilities on the Path of Exile 2 standalone trade domain, and allows `chrome.tabs.query` to keep the local PoB engine alive while a `pathofexile2.com/trade` tab is open.
-- `https://www.pathofexile.com/api/trade2/*`: Fetches the official English stat and currency definitions to align term IDs when refreshing the local translation dictionary.
-- `https://pathofexile.tw/api/trade2/*`: Fetches the official Traditional Chinese stat and currency definitions to keep the local translation dictionary up to date.
-- `https://poe.ninja/poe2/api/*`: Fetches per-league Path of Exile 2 currency exchange rates for displaying equivalent item prices.
+- `https://www.pathofexile.com/trade2/*`: Injects localization overlays, search bookmarks drawer, mod highlights, currency equivalent badges, quick-filter buttons, tier selectors, and the PoB2 comparison modal directly onto the official Path of Exile 2 trade website, and lets the background worker check whether a supported trade tab is still open to keep the local PoB2 engine alive.
+- `https://pathofexile2.com/trade/*`: Injects the same localization overlays and trading utilities on the Path of Exile 2 standalone trade domain, and lets the background worker check whether a supported trade tab is still open to keep the local PoB2 engine alive.
+- `https://www.pathofexile.com/api/trade2/*`: Fetches official English stat and currency definitions (read-only) to align term IDs when refreshing the local translation dictionary.
+- `https://pathofexile.tw/api/trade2/*`: Fetches official Traditional Chinese stat and currency definitions (read-only) to keep the local translation dictionary up to date.
+- `https://poe.ninja/poe2/api/*`: Fetches public per-league Path of Exile 2 currency exchange rates (read-only) for displaying equivalent item prices.
 
 ## Privacy & Data Use
 - All user bookmarks, search history, settings, and imported Path of Building 2 build data are stored strictly locally on the user's device via browser local storage.
