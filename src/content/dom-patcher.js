@@ -604,7 +604,97 @@ const POB_BUTTON_VIEWS = {
   }
 };
 
-// PoB compare button, right after the site's own row buttons (.left > .refresh, .copy, .searchBy).
+const COPY_BUTTON_VIEWS = {
+  idle: { label: '複製', title: '複製裝備資訊（PoB 格式）' },
+  copied: { label: '✓', title: '已複製裝備資訊' },
+  error: { label: '!', title: '複製裝備資訊失敗' }
+};
+
+function createCopyButtonIcon(doc, state) {
+  if (typeof doc.createElementNS !== 'function') {
+    const span = doc.createElement('span');
+    span.textContent = COPY_BUTTON_VIEWS[state].label;
+    return span;
+  }
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('width', '15');
+  svg.setAttribute('height', '15');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+
+  if (state === 'copied') {
+    const path = doc.createElementNS(NS, 'path');
+    path.setAttribute('d', 'M3.5 8.5l3 3 6-7');
+    svg.appendChild(path);
+    return svg;
+  }
+  if (state === 'error') {
+    const line = doc.createElementNS(NS, 'path');
+    line.setAttribute('d', 'M8 4v5M8 12h.01');
+    svg.appendChild(line);
+    return svg;
+  }
+  const rect = doc.createElementNS(NS, 'rect');
+  rect.setAttribute('x', '5.5');
+  rect.setAttribute('y', '4.5');
+  rect.setAttribute('width', '7.5');
+  rect.setAttribute('height', '9');
+  rect.setAttribute('rx', '1.2');
+  const back = doc.createElementNS(NS, 'path');
+  back.setAttribute('d', 'M10.5 4.5V3.2A1.2 1.2 0 0 0 9.3 2H4.2A1.2 1.2 0 0 0 3 3.2v7.6A1.2 1.2 0 0 0 4.2 12h1.3');
+  svg.appendChild(back);
+  svg.appendChild(rect);
+  return svg;
+}
+
+// Copy item (in-game Ctrl+C / PoB format) button, directly to the right of the site's .searchBy filter button.
+export function patchCopyItemButton(doc, rowEl, { copyable, state = 'idle' }) {
+  const existing = rowEl.querySelector('.poe2zh-copy-item');
+  if (!copyable) {
+    existing?.remove();
+    return;
+  }
+  const key = COPY_BUTTON_VIEWS[state] ? state : 'idle';
+  const view = COPY_BUTTON_VIEWS[key];
+
+  let button = existing;
+  if (!button) {
+    button = doc.createElement('button');
+    button.setAttribute('type', 'button');
+    button.className = 'poe2zh-copy-item';
+  }
+  const searchBy = rowEl.querySelector('.searchBy');
+  const pobBtn = rowEl.querySelector('.poe2zh-pob-compare');
+  if (searchBy) {
+    if (searchBy.nextSibling !== button) {
+      searchBy.parentNode.insertBefore(button, searchBy.nextSibling);
+    }
+  } else if (pobBtn) {
+    if (button.nextSibling !== pobBtn) {
+      pobBtn.parentNode.insertBefore(button, pobBtn);
+    }
+  } else if (!button.parentNode) {
+    const parent = rowEl.querySelector('.left') || rowEl;
+    parent.appendChild(button);
+  }
+
+  if (button.getAttribute('data-state') === key && button.getAttribute('data-sig') === key) return;
+  button.setAttribute('data-state', key);
+  button.setAttribute('aria-label', view.title);
+  button.title = view.title;
+  button.textContent = '';
+  button.appendChild(createCopyButtonIcon(doc, key));
+  button.setAttribute('data-sig', key);
+}
+
+// PoB compare button, right after the site's own row buttons (.left > .refresh, .copy, .searchBy)
+// and our copy button (.poe2zh-copy-item) when present.
 // `pob` is { hasBuild, convertible, state }: state is undefined until the item is compared, then
 // { status: 'pending' } or a summarizePobResult() result.
 export function patchPobButton(doc, rowEl, { hasBuild, convertible, state }) {
@@ -622,10 +712,10 @@ export function patchPobButton(doc, rowEl, { hasBuild, convertible, state }) {
     button.setAttribute('type', 'button');
     button.className = 'poe2zh-pob-compare';
   }
-  const searchBy = rowEl.querySelector('.searchBy');
-  if (searchBy ? searchBy.nextSibling !== button : !button.parentNode) {
-    const parent = searchBy?.parentNode || rowEl.querySelector('.left') || rowEl;
-    parent.insertBefore(button, searchBy ? searchBy.nextSibling : null);
+  const anchor = rowEl.querySelector('.poe2zh-copy-item') || rowEl.querySelector('.searchBy');
+  if (anchor ? anchor.nextSibling !== button : !button.parentNode) {
+    const parent = anchor?.parentNode || rowEl.querySelector('.left') || rowEl;
+    parent.insertBefore(button, anchor ? anchor.nextSibling : null);
   }
 
   const signature = JSON.stringify(view);

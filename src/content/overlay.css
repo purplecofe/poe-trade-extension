@@ -209,7 +209,38 @@ html.poe2zh-fx-on .poe2zh-price-eq {
   font-weight: 400;
 }
 
-/* PoB 比較按鈕：接在市集自己的列按鈕（.refresh／.copy／.searchBy）右邊，跟它們一樣以 .row 定位、底部對齊 */
+/* 複製裝備按鈕（PoB / 遊戲內 Ctrl+C 格式）：緊接在官方市集 filter 按鈕（.searchBy）右側 */
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item {
+  position: absolute;
+  bottom: 8px;
+  left: 46px;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #4c4331;
+  border-radius: 2px;
+  background: #14171f;
+  color: #e2c785;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-copy-item { left: 84px; }
+:is(#trade, main.trade__main) .results .row .searchBy[style*="none"] + .poe2zh-copy-item { left: 8px; }
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-copy-item { left: 46px; }
+:is(#trade, main.trade__main) .results .row:hover .poe2zh-copy-item,
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item:not([data-state="idle"]) { display: inline-flex; }
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item:hover { border-color: #c8963e; color: #f3dc9e; }
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item[data-state="copied"] { border-color: #7fd17f; color: #7fd17f; }
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item[data-state="error"] { border-color: #e07a6a; color: #e07a6a; }
+
+/* PoB 比較按鈕：接在市集自己的列按鈕（.refresh／.copy／.searchBy）與複製按鈕右邊，底部對齊 */
 :is(#trade, main.trade__main) .results .row .poe2zh-pob-compare {
   position: absolute;
   bottom: 8px;
@@ -235,6 +266,11 @@ html.poe2zh-fx-on .poe2zh-price-eq {
 :is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-pob-compare { left: 84px; }
 :is(#trade, main.trade__main) .results .row .searchBy[style*="none"] + .poe2zh-pob-compare { left: 8px; }
 :is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-pob-compare { left: 46px; }
+/* 左側有複製裝備按鈕（30px + 8px 間距）時順移 38px */
+:is(#trade, main.trade__main) .results .row .poe2zh-copy-item + .poe2zh-pob-compare { left: 84px; }
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy + .poe2zh-copy-item + .poe2zh-pob-compare { left: 122px; }
+:is(#trade, main.trade__main) .results .row .searchBy[style*="none"] + .poe2zh-copy-item + .poe2zh-pob-compare { left: 46px; }
+:is(#trade, main.trade__main) .results .row .copy:not(.hidden):not([style*="none"]) + .searchBy[style*="none"] + .poe2zh-copy-item + .poe2zh-pob-compare { left: 84px; }
 /* 未比較時跟市集按鈕一樣只在 hover 時出現；計算中與有結果時常駐 */
 :is(#trade, main.trade__main) .results .row:hover .poe2zh-pob-compare,
 :is(#trade, main.trade__main) .results .row .poe2zh-pob-compare:not([data-state="idle"], [data-state="no-build"]) { display: inline-flex; }

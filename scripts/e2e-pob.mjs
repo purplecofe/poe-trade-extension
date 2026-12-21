@@ -179,8 +179,8 @@ async function main() {
     check('import computes nothing', (await compares())?.length === 0);
     await closeDrawer(page);
 
-    // 3. Layout: the button sits right of the site's .searchBy, bottoms aligned, at several widths.
-    // Mock rows cycle: [0] .copy hidden, [1] .copy shown, [2] .searchBy hidden (button takes its 8px slot).
+    // 3. Layout: .poe2zh-copy-item sits right of .searchBy, .poe2zh-pob-compare sits right of .poe2zh-copy-item,
+    // bottoms aligned, at several widths. Mock rows cycle: [0] .copy hidden, [1] .copy shown, [2] .searchBy hidden.
     await page.mouse.move(0, 0);
     const unhovered = await page.$eval(`div.row[data-id="${ids[2]}"] ${BUTTON}`, (b) => getComputedStyle(b).display);
     for (const width of WIDTHS) {
@@ -191,22 +191,55 @@ async function main() {
         rects.push(
           await page.$eval(`div.row[data-id="${id}"]`, (row) => {
             const sbEl = row.querySelector('.searchBy');
+            const copyEl = row.querySelector('.poe2zh-copy-item');
             const btnEl = row.querySelector('.poe2zh-pob-compare');
+            const copy = copyEl.getBoundingClientRect();
             const btn = btnEl.getBoundingClientRect();
+            const gapCopyToPob = btn.left - copy.right;
+            const dBottomCopyToPob = btn.bottom - copy.bottom;
             if (getComputedStyle(sbEl).display === 'none') {
               // offset* are relative to the row's padding box, where the site's own bottom:8px/left:8px apply.
-              const dBottom = row.clientHeight - btnEl.offsetTop - btnEl.offsetHeight - 8;
-              return { id: row.getAttribute('data-id'), sbHidden: true, left: btnEl.offsetLeft, dBottom, h: btn.height, w: btn.width };
+              const dBottom = row.clientHeight - copyEl.offsetTop - copyEl.offsetHeight - 8;
+              return {
+                id: row.getAttribute('data-id'),
+                sbHidden: true,
+                copyLeft: copyEl.offsetLeft,
+                gapCopyToPob,
+                dBottom,
+                dBottomCopyToPob,
+                ch: copy.height,
+                cw: copy.width,
+                h: btn.height,
+                w: btn.width
+              };
             }
             const sb = sbEl.getBoundingClientRect();
-            return { id: row.getAttribute('data-id'), gap: btn.left - sb.right, dBottom: btn.bottom - sb.bottom, h: btn.height, w: btn.width };
+            return {
+              id: row.getAttribute('data-id'),
+              gap: copy.left - sb.right,
+              gapCopyToPob,
+              dBottom: copy.bottom - sb.bottom,
+              dBottomCopyToPob,
+              ch: copy.height,
+              cw: copy.width,
+              h: btn.height,
+              w: btn.width
+            };
           })
         );
       }
       check(
-        `layout ${width}px: button right of .searchBy (or in its slot when hidden), same bottom, no overlap`,
+        `layout ${width}px: copy right of .searchBy and PoB right of copy, same bottom, no overlap`,
         rects.every(
-          (r) => (r.sbHidden ? Math.abs(r.left - 8) < 0.5 : Math.abs(r.gap - 8) < 0.5) && Math.abs(r.dBottom) < 0.5 && r.h === 30 && r.w > 0
+          (r) =>
+            (r.sbHidden ? Math.abs(r.copyLeft - 8) < 0.5 : Math.abs(r.gap - 8) < 0.5) &&
+            Math.abs(r.gapCopyToPob - 8) < 0.5 &&
+            Math.abs(r.dBottom) < 0.5 &&
+            Math.abs(r.dBottomCopyToPob) < 0.5 &&
+            r.ch === 30 &&
+            r.cw === 30 &&
+            r.h === 30 &&
+            r.w > 0
         ) && rects.some((r) => r.sbHidden),
         JSON.stringify(rects)
       );

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { tradeItemToPobText } from '../src/core/pob-item.js';
+import { tradeItemToClipboardText, tradeItemToPobText } from '../src/core/pob-item.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { cases } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/pob-trade-items.json'), 'utf8'));
@@ -88,4 +88,60 @@ test('PoE1 tradeItemToPobText preserves socket colors/links, crafted/fractured f
   assert.ok(out.includes('{crucible}32% increased Spell Damage'));
   assert.ok(out.includes('Shaper Item'));
   assert.ok(out.includes('Corrupted'));
+});
+
+test('PoE2 tradeItemToClipboardText produces in-game Ctrl+C format with sections, tags, runes, and requirements', () => {
+  const bow = byWhy('quality weapon with implicit');
+  const out = tradeItemToClipboardText(bow, 'poe2');
+  assert.ok(out.startsWith('Item Class: Bows\nRarity: Rare\nGhoul Twine\nWarbow\n--------\n'));
+  assert.ok(out.includes('Quality: +40% (augmented)'));
+  assert.ok(out.includes('Physical Damage: 108-181 (augmented)'));
+  assert.ok(out.includes('Elemental Damage: 33-48 (fire), 2-55 (lightning)'));
+  assert.ok(out.includes('\n--------\nSockets: S S S\n--------\nItem Level: 82\n--------\n'));
+  assert.ok(out.includes('36% increased Physical Damage (rune)'));
+  assert.ok(out.includes('Bonded: 40% increased effect of Fully Broken Armour (rune)'));
+  assert.ok(out.includes('+20% to Maximum Quality (implicit)'));
+  assert.ok(out.includes('Adds 33 to 48 Fire Damage (fractured)'));
+  assert.ok(!/Forgemark/i.test(out));
+  assert.ok(!/\[[^\]]*\]/.test(out));
+
+  const fetchItems = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/fetch-items.json'), 'utf8'));
+  const buckler = fetchItems.result.find((r) => r.item.baseType === 'Ornate Buckler').item;
+  const bucklerOut = tradeItemToClipboardText(buckler, 'poe2');
+  assert.ok(bucklerOut.startsWith('Item Class: Bucklers\nRarity: Rare\n'));
+  assert.ok(bucklerOut.includes('Requires: Level 54, 53 Dex'));
+  assert.ok(bucklerOut.includes('\n--------\nGrants Skill: Parry\n--------\n'));
+});
+
+test('PoE1 tradeItemToClipboardText produces in-game Ctrl+C format with requirements, sockets, tags, and influences', () => {
+  const poe1Fixtures = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/poe1-fetch-items.json'), 'utf8'));
+  const sword = poe1Fixtures.result.find((r) => r.item.baseType === 'Gemstone Sword').item;
+  const swordOut = tradeItemToClipboardText(sword, 'poe1');
+  assert.ok(swordOut.startsWith('Item Class: One Hand Swords\nRarity: Rare\nDragon Skewer\nGemstone Sword\n--------\n'));
+  assert.ok(swordOut.includes('Requirements:\nLevel: 56\nStr: 96\nDex: 96'));
+  assert.ok(swordOut.includes('\n--------\nSockets: G-R-G\n--------\nItem Level: 70\n--------\n'));
+  assert.ok(swordOut.includes('+400 to Accuracy Rating (implicit)'));
+  assert.ok(swordOut.endsWith('\n--------\nShaper Item'));
+
+  const boots = poe1Fixtures.result.find((r) => r.item.baseType === 'Trapper Boots').item;
+  const bootsOut = tradeItemToClipboardText(boots, 'poe1');
+  assert.ok(bootsOut.includes('80% chance to Avoid being Frozen (crafted)'));
+
+  const flask = poe1Fixtures.result.find((r) => r.item.baseType === 'Quicksilver Flask').item;
+  const flaskOut = tradeItemToClipboardText(flask, 'poe1');
+  assert.ok(flaskOut.includes('Item Class: Utility Flasks\nRarity: Unique\nRotgut\nQuicksilver Flask'));
+  assert.ok(flaskOut.includes('Consumes 56 of 60 Charges on use'));
+  assert.ok(flaskOut.includes('40% increased Movement Speed'));
+});
+
+test('tradeItemToClipboardText handles unidentified, magic, normal, and rejects non-equipment', () => {
+  assert.equal(tradeItemToClipboardText(null), null);
+  assert.equal(tradeItemToClipboardText({ rarity: 'Currency', typeLine: 'Divine Orb' }), null);
+  assert.equal(tradeItemToClipboardText({ rarity: 'Gem', typeLine: 'Spark' }), null);
+
+  const unid = tradeItemToClipboardText({ rarity: 'Unique', identified: false, name: '', typeLine: 'Gold Ring', baseType: 'Gold Ring', ilvl: 70 });
+  assert.equal(unid, 'Item Class: Rings\nRarity: Unique\nGold Ring\n--------\nItem Level: 70\n--------\nUnidentified');
+
+  const magic = tradeItemToClipboardText({ rarity: 'Magic', typeLine: 'Sturdy Scale Mail of the Fox', baseType: 'Scale Mail' });
+  assert.equal(magic, 'Rarity: Magic\nSturdy Scale Mail of the Fox');
 });

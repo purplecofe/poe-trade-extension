@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { tradeItemToPobText } from '../src/core/pob-item.js';
+import { tradeItemToClipboardText, tradeItemToPobText } from '../src/core/pob-item.js';
 import { stripPoeMarkup } from '../src/core/translator.js';
 import { createPobRuntime } from '../src/pob/pob-runtime.js';
 import { engineIsCurrentForGame } from '../scripts/pob/build-engine.mjs';
@@ -57,7 +57,9 @@ for (const [buildName, want] of Object.entries(golden.builds)) {
       assert.equal(got.ok, true, `${got.id}: ${got.detail}`);
       assert.deepEqual(got.unparsed, exp.unparsed, got.id);
       assert.deepEqual(got.slots.map((s) => [s.slot, s.replacing]), exp.slots.map((s) => [s.slot, s.replacing]), got.id);
-      got.slots.forEach((s, j) => assertStatsEqual(s.stats, exp.slots[j].stats, `${got.id} ${s.slot}`));
+      for (let j = 0; j < got.slots.length; j++) {
+        assertStatsEqual(got.slots[j].stats, exp.slots[j].stats, `${got.id} ${got.slots[j].slot}`);
+      }
     });
   });
 }
@@ -103,7 +105,9 @@ for (const { why, item } of cases) {
       const keys = PROPERTY_STATS[stripPoeMarkup(prop.name)];
       if (!keys) continue;
       const listed = String(prop.values[0][0]).match(/[\d.]+/g).map(Number);
-      keys.forEach((key, k) => assert.equal(Math.round(info[key] * 100) / 100, listed[k], `${why} ${key}`));
+      for (let k = 0; k < keys.length; k++) {
+        assert.equal(Math.round(info[keys[k]] * 100) / 100, listed[k], `${why} ${keys[k]}`);
+      }
       checked++;
     }
     assert.ok(checked > 0, `${why}: no comparable trade property`);
@@ -128,4 +132,37 @@ test('PoB engine returns expanded stats, item traits, replacingTraits, and skill
   const boots = results.find((r) => r.id === 'runes + granted skill gem socket');
   assert.equal(boots.traits.type, 'Boots');
   assert.ok(boots.traits.energyShield > 0 && boots.traits.evasion > 0);
+});
+
+test('PoB2 parses tradeItemToClipboardText identically to golden PoB results for all fixtures', { skip }, async () => {
+  const pob = await runtime();
+  const buildName = 'pob-build-warrior.xml';
+  const want = golden.builds[buildName];
+  const base = await pob.loadBuild(fs.readFileSync(fixture(buildName), 'utf8'));
+  assert.equal(base.ok, true, base.error);
+
+  const clipEntries = cases.map((c) => ({ id: c.why, text: tradeItemToClipboardText(c.item, 'poe2') }));
+  const results = await pob.compare(clipEntries);
+  assert.equal(results.length, want.items.length);
+  for (let i = 0; i < results.length; i++) {
+    const got = results[i];
+    const exp = want.items[i];
+    assert.equal(got.ok, true, `${got.id}: ${got.detail}`);
+    assert.deepEqual(got.unparsed, exp.unparsed, got.id);
+    assert.deepEqual(got.slots.map((s) => [s.slot, s.replacing]), exp.slots.map((s) => [s.slot, s.replacing]), got.id);
+    for (let j = 0; j < got.slots.length; j++) {
+      assertStatsEqual(got.slots[j].stats, exp.slots[j].stats, `clipboard ${got.id} ${got.slots[j].slot}`);
+    }
+    const info = await pob.itemInfo(clipEntries[i].text);
+    assert.deepEqual(info, golden.itemInfo[got.id], `clipboard itemInfo ${got.id}`);
+  }
+
+  const realFetch = JSON.parse(fs.readFileSync(fixture('fetch-items.json'), 'utf8'));
+  const fetchResults = await pob.compare(
+    realFetch.result.map((r) => ({ id: r.item.baseType, text: tradeItemToClipboardText(r.item, 'poe2') }))
+  );
+  for (const r of fetchResults) {
+    assert.equal(r.ok, true, `${r.id}: ${r.detail}`);
+    assert.deepEqual(r.unparsed, [], `${r.id}: unexpected unparsed ${JSON.stringify(r.unparsed)}`);
+  }
 });

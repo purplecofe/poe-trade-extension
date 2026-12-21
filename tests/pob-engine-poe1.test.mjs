@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LuaFactory } from 'wasmoon';
-import { tradeItemToPobText } from '../src/core/pob-item.js';
+import { tradeItemToClipboardText, tradeItemToPobText } from '../src/core/pob-item.js';
 import { createPobRuntime } from '../src/pob/pob-runtime.js';
 import { engineIsCurrentForGame, POB1_ENGINE_DIR } from '../scripts/pob/build-engine.mjs';
 
@@ -152,4 +152,29 @@ test('PoB1 rejects outdated treeVersion and PoE2 XML without setting restart', {
   // Confirm Lua state stayed completely clean
   const rGood = await pob.loadBuild(BASE_BUILD_330);
   assert.equal(rGood.ok, true, rGood.error);
+});
+
+test('PoB1 parses tradeItemToClipboardText for all real PoE1 trade fixtures with exact defences and clean mods', { skip }, async () => {
+  const pob = await runtime();
+  await pob.loadBuild(BASE_BUILD_330);
+
+  const poe1Fetch = JSON.parse(readFixture('poe1-fetch-items.json'));
+  const clipEntries = poe1Fetch.result.map((r) => ({
+    id: r.item.baseType,
+    text: tradeItemToClipboardText(r.item, 'poe1')
+  }));
+  const results = await pob.compare(clipEntries);
+
+  for (const r of results) {
+    assert.equal(r.ok, true, `${r.id}: ${r.detail}`);
+    assert.ok(r.slots.length > 0, `${r.id}: expected at least one valid slot`);
+  }
+
+  const byBase = new Map(results.map((r) => [r.id, r]));
+  assert.deepEqual(byBase.get('Trapper Boots').unparsed, []);
+  assert.equal(byBase.get('Trapper Boots').traits.evasion, 130);
+  assert.equal(byBase.get('Trapper Boots').traits.energyShield, 28);
+  assert.deepEqual(byBase.get("Demon's Horn").unparsed, []);
+  assert.deepEqual(byBase.get('Gemstone Sword').unparsed, []);
+  assert.ok(!byBase.get('Quicksilver Flask').unparsed.some((l) => /Consumes \d+ of \d+ Charges on use/.test(l)));
 });

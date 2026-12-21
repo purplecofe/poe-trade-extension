@@ -11,6 +11,7 @@ import {
   applyDisplayClasses,
   extractDomPrice,
   patchAllRows,
+  patchCopyItemButton,
   patchInputPlaceholders,
   patchItemRow,
   patchPobButton,
@@ -671,6 +672,47 @@ test('PoB compare button follows .searchBy, labels each state, and stays single 
   patchPobButton(doc, bare.row, { hasBuild: true, convertible: true });
   assert.equal(bare.row.querySelectorAll('.poe2zh-pob-compare').length, 1);
   assert.equal(bare.left.children.at(-1).className, 'poe2zh-pob-compare');
+});
+
+test('Copy item button sits immediately right of .searchBy before PoB compare button, updates state, and stays single', () => {
+  const doc = createMockDom();
+  const addRow = (id, leftChildren) => {
+    const row = buildRowFromItem(doc, fetchItems.result[0], id);
+    const left = doc.createElement('div');
+    left.className = 'left';
+    for (const cls of leftChildren) {
+      const child = doc.createElement(cls === 'newItemContainer' ? 'div' : 'button');
+      child.className = cls;
+      left.appendChild(child);
+    }
+    row.insertBefore(left, row.children[0]);
+    doc.resultset.appendChild(row);
+    return { row, left };
+  };
+
+  const { row, left } = addRow('copy_a', ['refresh', 'copy hidden', 'searchBy', 'newItemContainer']);
+  patchCopyItemButton(doc, row, { copyable: false });
+  assert.equal(row.querySelectorAll('.poe2zh-copy-item').length, 0);
+
+  // Order-independent: even if PoB button is mounted first, copy lands right after .searchBy and before PoB.
+  patchPobButton(doc, row, { hasBuild: true, convertible: true });
+  patchCopyItemButton(doc, row, { copyable: true, state: 'idle' });
+  patchCopyItemButton(doc, row, { copyable: true, state: 'idle' });
+  patchPobButton(doc, row, { hasBuild: true, convertible: true });
+
+  const searchIdx = left.children.indexOf(row.querySelector('.searchBy'));
+  assert.equal(row.querySelectorAll('.poe2zh-copy-item').length, 1);
+  assert.equal(left.children[searchIdx + 1].className, 'poe2zh-copy-item');
+  assert.equal(left.children[searchIdx + 2].className, 'poe2zh-pob-compare');
+  assert.equal(left.children[searchIdx + 1].getAttribute('data-state'), 'idle');
+  assert.match(left.children[searchIdx + 1].title, /複製裝備資訊/);
+
+  patchCopyItemButton(doc, row, { copyable: true, state: 'copied' });
+  assert.equal(left.children[searchIdx + 1].getAttribute('data-state'), 'copied');
+  assert.match(left.children[searchIdx + 1].title, /已複製/);
+
+  patchCopyItemButton(doc, row, { copyable: false });
+  assert.equal(row.querySelectorAll('.poe2zh-copy-item').length, 0);
 });
 
 test('patchItemRow injects + / - quick-filter buttons for mods with statId, omits without statId, and stays idempotent', () => {

@@ -18,6 +18,7 @@ import {
   applyDisplayClasses,
   applyTierSelectChange,
   patchAllRows,
+  patchCopyItemButton,
   patchInputPlaceholders,
   patchPobButton,
   patchStatFilterTiers,
@@ -26,7 +27,7 @@ import {
 } from './dom-patcher.js';
 import { createShadowDrawer } from './shadow-drawer.js';
 import { createPobCompareModal } from './pob-compare-modal.js';
-import { tradeItemToPobText } from '../core/pob-item.js';
+import { tradeItemToClipboardText, tradeItemToPobText } from '../core/pob-item.js';
 import { summarizePobResult } from '../core/pob-delta.js';
 import { formatQuickFilterFeedback } from '../core/quick-filter.js';
 
@@ -96,6 +97,9 @@ async function init() {
   let lastCapturedSearch = null;
   const itemsById = new Map();
   let pobBuild = null; // { id, meta, stats } of the saved build
+  const copyItems = new Map(); // item id -> in-game Ctrl+C clipboard text
+  const copyStateById = new Map(); // item id -> 'copied' | 'error' while showing feedback
+  const copyTimers = new Map(); // item id -> timeout id
   const pobItems = new Map(); // item id -> { name, text } for items PoB can equip; other rows get no button
   const pobById = new Map(); // item id -> { status: 'pending' } or summarizePobResult(); absent = not compared
   let patchRunning = false;
@@ -230,12 +234,60 @@ async function init() {
     patchPobButtons();
   }
 
-  // PoB state only changes the compare buttons, so skip the full row patch (translation, prices, ...).
+  // Row action buttons (copy item + PoB compare) do not need full translation/price repatch.
   function patchPobButtons() {
     for (const row of document.querySelectorAll('.resultset > div.row[data-id]')) {
       const id = row.getAttribute('data-id');
+      patchCopyItemButton(document, row, {
+        copyable: copyItems.has(id),
+        state: copyStateById.get(id) || 'idle'
+      });
       patchPobButton(document, row, { hasBuild: Boolean(pobBuild), convertible: pobItems.has(id), state: pobById.get(id) });
     }
+  }
+
+  async function writeClipboardText(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to execCommand fallback when clipboard permission is unavailable.
+      }
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    return ok;
+  }
+
+  async function onCopyItemClick(id) {
+    const text = copyItems.get(id);
+    if (!text) return;
+    const ok = await writeClipboardText(text);
+    const prev = copyTimers.get(id);
+    if (prev) clearTimeout(prev);
+    copyStateById.set(id, ok ? 'copied' : 'error');
+    patchPobButtons();
+    drawer.notifyPage(ok ? '已複製裝備資訊（PoB 格式）' : '複製裝備資訊失敗', ok ? 'ok' : 'error');
+    const timer = setTimeout(() => {
+      copyStateById.delete(id);
+      copyTimers.delete(id);
+      patchPobButtons();
+    }, 1500);
+    copyTimers.set(id, timer);
   }
 
   function showPobItem(id) {
@@ -320,6 +372,14 @@ async function init() {
   }
 
   document.addEventListener('click', (event) => {
+    const copyBtn = event.target?.closest?.('.poe2zh-copy-item');
+    if (copyBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = copyBtn.closest('.row')?.getAttribute('data-id');
+      if (id) onCopyItemClick(id);
+      return;
+    }
     const id = event.target?.closest?.('.poe2zh-pob-compare')?.closest('.row')?.getAttribute('data-id');
     if (id) onPobButtonClick(id);
   });
@@ -379,6 +439,8 @@ async function init() {
         const normalized = normalizeFetchedEntry(rawEntry);
         if (normalized?.id) {
           itemsById.set(normalized.id, normalized);
+          const clipText = tradeItemToClipboardText(rawEntry.item, currentGame);
+          if (clipText) copyItems.set(normalized.id, clipText);
           const text = tradeItemToPobText(rawEntry.item, currentGame);
           const name = [rawEntry.item.name, rawEntry.item.typeLine].filter(Boolean).join(' ');
           if (text) pobItems.set(normalized.id, { name, text });
@@ -457,7 +519,7 @@ async function init() {
   let patchScheduled = false;
   let lastUrl = window.location.href;
   const OWN_NODES =
-    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-pob-compare, .poe2zh-qf-wrap, .poe2zh-qf-btn';
+    '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-copy-item, .poe2zh-pob-compare, .poe2zh-qf-wrap, .poe2zh-qf-btn';
   const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
   const observer = new MutationObserver((mutations) => {
     // Ignore our own injected nodes and blanked direct text nodes
