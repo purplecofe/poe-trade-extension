@@ -1,7 +1,7 @@
 # PoE Trade 繁體中文化與交易助手 (PoE1 / PoE2) — Chrome Web Store Listing Guide
 
-**Last Updated:** 2026-12-20
-**Version:** 0.2.0
+**Last Updated:** 2026-12-22
+**Version:** 0.3.0
 
 ## Store Listing Copy
 
@@ -21,6 +21,7 @@ PoE Trade 繁體中文化與交易助手 (PoE1 / PoE2)
 - **搜尋結果快捷篩選（`+`／`−`）**：在搜尋結果的詞綴旁直接點擊 `+` 或 `−`，立即將該詞綴加入搜尋條件（AND）或排除清單（NOT），無需重新整理頁面或手動複製貼上。
 - **詞綴階級快速選單**：新增詞綴條件時，自動依裝備部位與詞綴顯示階級（Tier）分組選單，快速帶入對應數值區間。
 - **PoB 試裝比較（本機運算）**：於側欄「PoB」分頁貼上 Path of Building 1 或 2 構築匯出碼後，即可在對應遊戲的搜尋結果點擊「比較」開啟試裝視窗，直接查看換裝前後的數值差異與變化百分比，並支援多裝備欄位切換比較。
+- **複製裝備資訊**：在搜尋結果點擊「複製」圖示，即可將裝備以遊戲內 Ctrl+C 的文字格式複製到剪貼簿，可直接貼到桌面版 Path of Building 1 或 2。
 - **書籤分類管理**：將常用搜尋條件整理進自訂分類夾，支援一鍵重播查詢條件及本機 JSON 備份匯入／匯出（PoE1 與 PoE2 資料分開儲存）。
 - **歷史搜尋紀錄**：自動記錄最近搜尋條件與結果數量，方便隨時回溯、重查或轉存書籤。
 
@@ -66,5 +67,6 @@ Provides Traditional Chinese localization, trading utilities (bookmarks, history
 - External network requests are made only to official Path of Exile 1 and 2 trade static data endpoints (for dictionary updates) and `poe.ninja` (for public league currency exchange rates).
 
 ## Version History
+- **0.3.0 (2026-12-22)**: Added a copy-item button on search results that copies the item in the in-game Ctrl+C text format, ready to paste into desktop Path of Building 1 or 2.
 - **0.2.0 (2026-12-20)**: Added full Path of Exile 1 trade site support (`www.pathofexile.com/trade`) with dedicated Traditional Chinese dictionary, stat tiers, currency exchange rates, separate bookmarks/history storage, and local Path of Building 1 item comparison; replaced the sidebar toggle text with the extension brand icon.
 - **0.1.0 (2026-12-19)**: Initial release with Traditional Chinese / English toggle (with bilingual mod display in Chinese mode), stat hit highlighting, league-isolated currency equivalents, quick-filter (`+`/`−`) buttons, stat tier quick selector, local PoB2 item comparison modal, categorized bookmarks with JSON export/import, and search history.

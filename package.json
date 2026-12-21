@@ -1,6 +1,6 @@
 {
   "name": "poe2-trade-zh",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Path of Exile 1 & 2 official trade website Traditional Chinese localization and trading utilities.",
   "type": "module",
