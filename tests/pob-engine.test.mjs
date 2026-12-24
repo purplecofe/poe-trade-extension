@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { LuaFactory } from 'wasmoon';
 import { tradeItemToClipboardText, tradeItemToPobText } from '../src/core/pob-item.js';
 import { stripPoeMarkup } from '../src/core/translator.js';
 import { createPobRuntime } from '../src/pob/pob-runtime.js';
@@ -39,6 +40,36 @@ function assertStatsEqual(actual, expected, where) {
     assert.ok(Math.abs(got - want) <= tol, `${where} ${key}: got ${got}, want ${want}`);
   }
 }
+
+test('all PoB2 Lua files in engine pass Lua 5.4 loadfile() syntax check', { skip }, async () => {
+  const index = JSON.parse(fs.readFileSync(path.join(ENGINE, 'engine.idx.json'), 'utf8'));
+  const bundle = new Uint8Array(fs.readFileSync(path.join(ENGINE, 'engine.bin')));
+  const factory = new LuaFactory(path.join(ENGINE, 'glue.wasm'));
+  const luaFiles = [];
+  for (const [name, offset, length] of index.files) {
+    if (!name.endsWith('.lua')) continue;
+    await factory.mountFile(name, bundle.subarray(offset, offset + length));
+    luaFiles.push(name);
+  }
+  const lua = await factory.createEngine({ injectObjects: false, enableProxy: false });
+  try {
+    const fileList = luaFiles.map((f) => JSON.stringify(f)).join(',');
+    const errsText = await lua.doString(`
+      local files = { ${fileList} }
+      local errs = {}
+      for i = 1, #files do
+        local f = files[i]
+        local fn, e = loadfile(f)
+        if not fn then errs[#errs + 1] = f .. ": " .. tostring(e) end
+      end
+      return table.concat(errs, "\\n")
+    `);
+    assert.equal(errsText, '', `Lua 5.4 syntax errors:\n${errsText}`);
+    assert.ok(luaFiles.length >= 1000, `Expected >=1000 Lua files, checked ${luaFiles.length}`);
+  } finally {
+    lua.global.close();
+  }
+});
 
 for (const [buildName, want] of Object.entries(golden.builds)) {
   test(`wasm PoB matches native PoB ${golden.pobVersion}: ${buildName}`, { skip }, async () => {

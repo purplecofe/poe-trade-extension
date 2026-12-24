@@ -1,4 +1,4 @@
-// Transpile PoB's LuaJIT dialect (compound assignment, safe navigation, continue) to Lua 5.3/5.4.
+// Transpile PoB's LuaJIT dialect (const declarations, compound assignment, safe navigation, continue) to Lua 5.3/5.4.
 const KEYWORDS = new Set('and break do else elseif end false for function goto if in local nil not or repeat return then true until while continue'.split(' '));
 const STMT_END_KW = new Set(['end', 'else', 'elseif', 'until', 'local', 'return', 'if', 'for', 'while', 'do', 'repeat', 'break', 'goto', 'continue']);
 const OPS = ['...', '..=', '..', '==', '~=', '<=', '>=', '<<', '>>', '//', '::', '+=', '-=', '*=', '/=', '%=', '^=', '?.', '?[',
@@ -79,7 +79,28 @@ export function transpile(src, opts = {}) {
 	// LuaJIT ignores `local _ENV = nil`; 5.2+ honours it and PoB's dkjson then reads globals.
 	src = src.replace(/^local _ENV = nil.*$/m, '-- (_ENV block removed)');
 	const toks = tokenize(src);
-	const stats = { compound: 0, safeNav: 0, lambda: 0, continue: 0 };
+	const stats = { compound: 0, safeNav: 0, lambda: 0, continue: 0, constDecl: 0 };
+	// 0) const declaration (PoB LuaJIT dialect): const a[, b] = expr / const function f() -> local ...
+	for (let i = 0; i < toks.length; i++) {
+		const t = toks[i];
+		if (t.t !== 'name' || t.v !== 'const') continue;
+		let p = i - 1;
+		while (p >= 0 && toks[p].t === 'ws') p--;
+		let nx = i + 1;
+		while (nx < toks.length && toks[nx].t === 'ws') nx++;
+		const prev = p >= 0 ? toks[p] : null;
+		const next = nx < toks.length ? toks[nx] : null;
+		const validNext = next && (next.t === 'name' || (next.t === 'kw' && next.v === 'function'));
+		const invalidPrev = prev && (
+			prev.v === '.' || prev.v === ':' || prev.v === '?.' || prev.v === '#' ||
+			prev.v === '(' || prev.v === '[' || prev.v === '{' || BINOPS.has(prev.v) ||
+			(prev.t === 'kw' && ['local', 'function', 'goto', 'return', 'not'].includes(prev.v))
+		);
+		if (validNext && !invalidPrev) {
+			toks[i] = { t: 'kw', v: 'local' };
+			stats.constDecl++;
+		}
+	}
 	// 1) safe navigation: X?.:method(args) -> (function(__o) if __o ~= nil then return __o:method(args) end end)(X)
 	//                     X?.name -> (X or {}).name ; X?.[k] / X?[k] -> (X or {})[k]
 	for (let i = 0; i < toks.length; i++) {

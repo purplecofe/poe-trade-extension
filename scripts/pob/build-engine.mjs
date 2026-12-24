@@ -7,7 +7,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { transpile } from './pob-dialect.mjs';
 
-export const POB_VERSION = '0.26.0';
+export const POB_VERSION = '0.28.0';
 export const POB1_VERSION = '2.69.1';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -19,7 +19,7 @@ const POB_ENGINES = {
   poe2: {
     game: 'poe2',
     version: POB_VERSION,
-    sha256: '6cd59e91c2f1c4d53728c87c22c810f9fbd3389eabdf1c479f299ca4ae395cc7',
+    sha256: 'c6efe15a7208cc5fad2668695283ef33a4b9a8642176c17e8db20e0ecdbbf667',
     url: `https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/archive/refs/tags/v${POB_VERSION}.zip`,
     zipName: `pob2-${POB_VERSION}.zip`,
     outDir: ENGINE_DIR,
