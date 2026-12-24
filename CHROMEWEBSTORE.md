@@ -1,7 +1,7 @@
 # PoE Trade 繁體中文化與交易助手 (PoE1 / PoE2) — Chrome Web Store Listing Guide
 
-**Last Updated:** 2026-12-22
-**Version:** 0.3.0
+**Last Updated:** 2026-12-24
+**Version:** 0.3.1
 
 ## Store Listing Copy
 
@@ -67,6 +67,7 @@ Provides Traditional Chinese localization, trading utilities (bookmarks, history
 - External network requests are made only to official Path of Exile 1 and 2 trade static data endpoints (for dictionary updates) and `poe.ninja` (for public league currency exchange rates).
 
 ## Version History
+- **0.3.1 (2026-12-24)**: Displayed Chinese (English) bilingual labels in item search, stat filter, item category, and item rarity dropdowns, and added compound unique/parenthetical item name translation across PoE1 and PoE2.
 - **0.3.0 (2026-12-22)**: Added a copy-item button on search results that copies the item in the in-game Ctrl+C text format, ready to paste into desktop Path of Building 1 or 2.
 - **0.2.0 (2026-12-20)**: Added full Path of Exile 1 trade site support (`www.pathofexile.com/trade`) with dedicated Traditional Chinese dictionary, stat tiers, currency exchange rates, separate bookmarks/history storage, and local Path of Building 1 item comparison; replaced the sidebar toggle text with the extension brand icon.
 - **0.1.0 (2026-12-19)**: Initial release with Traditional Chinese / English toggle (with bilingual mod display in Chinese mode), stat hit highlighting, league-isolated currency equivalents, quick-filter (`+`/`−`) buttons, stat tier quick selector, local PoB2 item comparison modal, categorized bookmarks with JSON export/import, and search history.

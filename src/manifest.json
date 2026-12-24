@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PoE Trade 繁體中文化與交易助手 (PoE1 / PoE2)",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "為 Path of Exile 1 與 2 官方交易市集提供繁體中文化、中英文切換、書籤分類、歷史紀錄、命中詞綴高亮、詞綴階級、通貨等值換算與 PoB 裝備試穿比較。",
   "minimum_chrome_version": "116",
   "permissions": [
