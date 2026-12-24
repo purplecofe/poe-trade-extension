@@ -595,18 +595,99 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
 
   // Search autocomplete option with <strong>: treated as pure & re-injects if v-html wipes child
   assert.equal(optSearchSpan.getAttribute('data-poe2zh-ui-pure'), '1');
-  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh').textContent, '鍛鐵戒指');
+  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh').textContent, '鍛鐵戒指 (Iron Ring)');
   assert.equal(optSearchSpan._textContent, '');
 
   // Simulate Vue v-html wiping .poe2zh-ui-zh while keeping data-poe2zh-ui-src
   optSearchSpan.children = [strongEl];
   optSearchSpan._textContent = 'Iron ';
   patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
-  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh')?.textContent, '鍛鐵戒指');
+  assert.equal(optSearchSpan.querySelector('.poe2zh-ui-zh')?.textContent, '鍛鐵戒指 (Iron Ring)');
   assert.equal(optSearchSpan._textContent, '');
 
   syncDisplayModeText(doc.body, 'en');
   assert.equal(optSearchSpan._textContent, 'Iron ');
+});
+
+test('patchUiLabels shows Chinese (English) only for item search options and keeps groups, notices, filters, and selected values pure Chinese', () => {
+  const doc = createMockDom();
+
+  const makeSearchOpt = (text, extraClass = '') => {
+    const opt = doc.createElement('span');
+    opt.className = extraClass ? `multiselect__option ${extraClass}` : 'multiselect__option';
+    const span = doc.createElement('span');
+    span.textContent = text;
+    opt.appendChild(span);
+    return { opt, span };
+  };
+
+  const unique1 = makeSearchOpt('The Wanderer Leather Vest');
+  const unique2 = makeSearchOpt('The Wanderer Runemastered Leather Vest');
+  const groupOpt = makeSearchOpt('Armour', 'multiselect__option--group');
+  const disabledOpt = makeSearchOpt(
+    'No elements found. Consider changing the search query.',
+    'multiselect__option--disabled'
+  );
+  doc.body.appendChild(unique1.opt);
+  doc.body.appendChild(unique2.opt);
+  doc.body.appendChild(groupOpt.opt);
+  doc.body.appendChild(disabledOpt.opt);
+
+  const searchRight = doc.createElement('div');
+  searchRight.className = 'search-right';
+  const rightOpt = doc.createElement('span');
+  rightOpt.className = 'multiselect__option';
+  const rightDiv = doc.createElement('div');
+  const rightSpan = doc.createElement('span');
+  rightSpan.textContent = 'Divine Orb';
+  rightDiv.appendChild(rightSpan);
+  rightOpt.appendChild(rightDiv);
+  searchRight.appendChild(rightOpt);
+  doc.body.appendChild(searchRight);
+
+  const advPane = doc.createElement('div');
+  advPane.className = 'search-advanced-pane';
+  const advOpt = doc.createElement('span');
+  advOpt.className = 'multiselect__option';
+  const advDiv = doc.createElement('div');
+  const advSpan = doc.createElement('span');
+  advSpan.textContent = 'Divine Orb';
+  advDiv.appendChild(advSpan);
+  advOpt.appendChild(advDiv);
+  advPane.appendChild(advOpt);
+  doc.body.appendChild(advPane);
+
+  const selectedSingle = doc.createElement('span');
+  selectedSingle.className = 'multiselect__single';
+  selectedSingle.textContent = 'The Wanderer Leather Vest';
+  doc.body.appendChild(selectedSingle);
+
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
+
+  assert.equal(
+    unique1.span.querySelector('.poe2zh-ui-zh')?.textContent,
+    '漂泊旅者 皮革背心 (The Wanderer Leather Vest)'
+  );
+  assert.equal(unique1.span._textContent, '');
+  assert.equal(
+    unique2.span.querySelector('.poe2zh-ui-zh')?.textContent,
+    '漂泊旅者 符煉皮革背心 (The Wanderer Runemastered Leather Vest)'
+  );
+  assert.equal(unique2.span._textContent, '');
+
+  assert.equal(groupOpt.span.querySelector('.poe2zh-ui-zh')?.textContent, '護甲');
+  assert.equal(
+    disabledOpt.span.querySelector('.poe2zh-ui-zh')?.textContent,
+    dict.ui['No elements found. Consider changing the search query.']
+  );
+  assert.equal(rightDiv.querySelector('.poe2zh-ui-zh')?.textContent, '神聖石');
+  assert.equal(advDiv.querySelector('.poe2zh-ui-zh')?.textContent, '神聖石');
+  assert.equal(selectedSingle.querySelector('.poe2zh-ui-zh')?.textContent, '漂泊旅者 皮革背心');
+
+  syncDisplayModeText(doc.body, 'en');
+  assert.equal(unique1.span._textContent, 'The Wanderer Leather Vest');
+  assert.equal(unique2.span._textContent, 'The Wanderer Runemastered Leather Vest');
+  assert.equal(selectedSingle._textContent, 'The Wanderer Leather Vest');
 });
 
 test('PoB compare button follows .searchBy, labels each state, and stays single across repatches', () => {

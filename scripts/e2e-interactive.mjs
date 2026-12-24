@@ -81,7 +81,9 @@ export function buildMockTradeHtml() {
           <span class="multiselect__single">PoE2 - Conquerors of Wraeclast</span>
           <span class="multiselect__single">Instant Buyout</span>
           <div class="multiselect__content-wrapper" style="display:flex; gap:4px;">
+            <span class="multiselect__option multiselect__option--group" id="opt-search-group"><span>Armour</span></span>
             <span class="multiselect__option" id="opt-search-ring"><span>Iron <strong>Ring</strong></span></span>
+            <span class="multiselect__option" id="opt-search-unique"><span>The Wanderer Leather Vest</span></span>
           </div>
         </div>
         <button id="btn-fetch-search" class="btn search-btn"><span>Search</span></button>
@@ -819,6 +821,10 @@ async function main() {
         const aOpt = document.getElementById('opt-search-ring');
         const aSpan = aOpt?.querySelector('span');
         const strongEl = aSpan?.querySelector('strong');
+        const uOpt = document.getElementById('opt-search-unique');
+        const uSpan = uOpt?.querySelector('span');
+        const gOpt = document.getElementById('opt-search-group');
+        const gSpan = gOpt?.querySelector('span');
         const listedTitle = Array.from(document.querySelectorAll('#trade .filter-title')).find(
           (el) => el.getAttribute('data-poe2zh-ui-src') === 'Listed'
         );
@@ -838,6 +844,9 @@ async function main() {
           searchDirect: aSpan ? getDirectText(aSpan) : null,
           searchStrongDisplay: strongEl ? getComputedStyle(strongEl).display : null,
           searchZh: aSpan?.querySelector('.poe2zh-ui-zh')?.textContent || null,
+          uniqueDirect: uSpan ? getDirectText(uSpan) : null,
+          uniqueZh: uSpan?.querySelector('.poe2zh-ui-zh')?.textContent || null,
+          groupZh: gSpan?.querySelector('.poe2zh-ui-zh')?.textContent || null,
           listedZh: listedTitle?.querySelector('.poe2zh-ui-zh')?.textContent || null,
           saleTypeZh: saleTypeTitle?.querySelector('.poe2zh-ui-zh')?.textContent || null
         };
@@ -890,7 +899,10 @@ async function main() {
       dOpts?.abyssZh !== '在地圖內加入一個深淵\n剩餘#次使用次數' ||
       dOpts?.searchDirect !== '' ||
       dOpts?.searchStrongDisplay !== 'none' ||
-      dOpts?.searchZh !== '鍛鐵戒指' ||
+      dOpts?.searchZh !== '鍛鐵戒指 (Iron Ring)' ||
+      dOpts?.uniqueDirect !== '' ||
+      dOpts?.uniqueZh !== '漂泊旅者 皮革背心 (The Wanderer Leather Vest)' ||
+      dOpts?.groupZh !== '護甲' ||
       dOpts?.listedZh !== '上架時間' ||
       dOpts?.saleTypeZh !== '販售型式'
     ) {

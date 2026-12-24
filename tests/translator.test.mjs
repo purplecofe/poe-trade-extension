@@ -9,10 +9,12 @@ import {
   buildBilingualSearchPayload,
   filterBilingualOptions,
   formatPlaceholder,
+  formatSearchOptionLabel,
   normalizeFetchedEntry,
   normalizeMod,
   stripPoeMarkup,
   translateItemName,
+  translateItemSearchLabel,
   translateListedTime,
   translateMod,
   translateUiLabel
@@ -359,4 +361,32 @@ test('PoE1 dictionary translates real Trade1 fixture mods across explicit, craft
   assert.ok(seenDomains.has('veiled'), 'veiledMods must be normalized');
   assert.ok(seenDomains.has('crucible'), 'crucibleMods must be normalized');
   assert.ok(matched / total >= 0.9, `Expected >=90% translation on PoE1 fixture, got ${matched}/${total}`);
+});
+
+test('translateItemSearchLabel handles PoE2 and PoE1 direct, compound unique, and parenthetical items', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+
+  assert.equal(translateItemSearchLabel('Iron Ring', dict), '鍛鐵戒指');
+  assert.equal(translateItemSearchLabel('The Wanderer Leather Vest', dict), '漂泊旅者 皮革背心');
+  assert.equal(translateItemSearchLabel('The Wanderer Runemastered Leather Vest', dict), '漂泊旅者 符煉皮革背心');
+  assert.equal(translateItemSearchLabel('Midnight Braid Rawhide Belt (Legacy)', dict), '午夜護鏈 生皮腰帶 (舊版)');
+
+  assert.equal(translateItemSearchLabel('Auxium Chain Belt (Legacy)', poe1Dict), '奧術之符 扣鏈腰帶 (舊版)');
+  assert.equal(translateItemSearchLabel('Vaal Arc (Arc of Surging)', poe1Dict), '瓦爾．電弧 (電弧．波動)');
+  assert.equal(translateItemSearchLabel('Blighted Map (Strand)', poe1Dict), '凋落的 地圖 (致命岩灘)');
+
+  assert.equal(translateItemSearchLabel('Custom Search', dict), null);
+  assert.equal(translateItemSearchLabel('Instant Buyout Only', dict), null);
+  assert.equal(translateItemSearchLabel('No elements found. Consider changing the search query.', dict), null);
+
+  assert.equal(translateUiLabel('The Wanderer Leather Vest', dict), '漂泊旅者 皮革背心');
+});
+
+test('formatSearchOptionLabel formats bilingual labels, normalizes whitespace, and handles edge cases', () => {
+  assert.equal(formatSearchOptionLabel('鍛鐵戒指', 'Iron Ring'), '鍛鐵戒指 (Iron Ring)');
+  assert.equal(formatSearchOptionLabel('  漂泊旅者 皮革背心  ', 'The   Wanderer\n  Leather Vest'), '漂泊旅者 皮革背心 (The Wanderer Leather Vest)');
+  assert.equal(formatSearchOptionLabel('Iron Ring', 'iron ring'), 'Iron Ring');
+  assert.equal(formatSearchOptionLabel('鍛鐵戒指', ''), '鍛鐵戒指');
+  assert.equal(formatSearchOptionLabel('   ', 'Iron Ring'), '');
+  assert.equal(formatSearchOptionLabel(null, 'Iron Ring'), '');
 });

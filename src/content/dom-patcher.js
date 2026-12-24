@@ -15,8 +15,10 @@ import {
 } from '../core/tiers.js';
 import {
   formatPlaceholder,
+  formatSearchOptionLabel,
   normalizeMod,
   translateItemName,
+  translateItemSearchLabel,
   translateListedTime,
   translateMod,
   translateUiLabel
@@ -780,6 +782,33 @@ function ensureDirectSpan(doc, parent, className) {
   return span;
 }
 
+function isItemSearchDropdownOption(el) {
+  const optEl = el?.closest?.('.multiselect__option');
+  if (!optEl) return false;
+  if (
+    optEl.classList?.contains('multiselect__option--group') ||
+    optEl.classList?.contains('multiselect__option--disabled')
+  ) {
+    return false;
+  }
+  if (
+    optEl.closest?.('.search-advanced-pane') ||
+    optEl.closest?.('.filter-select-mutate') ||
+    optEl.closest?.('.search-right')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function resolveDropdownOrUiLabel(el, rawText, dict) {
+  if (isItemSearchDropdownOption(el)) {
+    const itemTw = translateItemSearchLabel(rawText, dict);
+    if (itemTw) return formatSearchOptionLabel(itemTw, rawText);
+  }
+  return translateUiLabel(rawText, dict);
+}
+
 function patchMultiSpanContainer(doc, container, dict) {
   const spanChildren = Array.from(container.children || []).filter(isSourceSpan);
   if (spanChildren.length === 0) return;
@@ -799,7 +828,7 @@ function patchMultiSpanContainer(doc, container, dict) {
   if (!needsPatch) return;
 
   container.setAttribute('data-poe2zh-optdiv-src', joined);
-  const tw = translateUiLabel(joined, dict);
+  const tw = resolveDropdownOrUiLabel(container, joined, dict);
   if (tw) {
     container.setAttribute('data-poe2zh-optdiv-matched', '1');
     const span = ensureDirectSpan(doc, container, 'poe2zh-ui-zh');
@@ -870,7 +899,7 @@ export function patchUiLabels(doc, rootEl, dict, settings = null) {
     if (needsPatch) {
       el.setAttribute('data-poe2zh-ui-src', cleanRaw);
 
-      let tw = translateUiLabel(cleanRaw, dict);
+      let tw = resolveDropdownOrUiLabel(el, cleanRaw, dict);
       if (!tw && el.tagName === 'SMALL') {
         tw = translateListedTime(cleanRaw);
       }

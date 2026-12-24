@@ -19,6 +19,7 @@ const MOD_DOMAINS = [
 
 const enRegexCache = new Map();
 const uiIndexCache = new WeakMap();
+const itemIndexCache = new WeakMap();
 const statTemplateIndexCache = new WeakMap();
 
 const POLARITY_PAIRS = [
@@ -341,6 +342,81 @@ export function buildUiLookupIndex(dict) {
   return index;
 }
 
+function buildItemLookupIndex(dict) {
+  if (!dict || typeof dict !== 'object') return new Map();
+  const cached = itemIndexCache.get(dict);
+  if (cached && cached.itemsRef === dict.items && cached.staticRef === dict.static) {
+    return cached.index;
+  }
+
+  const index = new Map();
+  const add = (en, tw) => {
+    const key = normalizeLookupKey(en);
+    if (key && typeof tw === 'string' && tw.trim() && !index.has(key)) {
+      index.set(key, tw);
+    }
+  };
+
+  for (const [en, tw] of Object.entries(dict.items || {})) {
+    add(en, tw);
+  }
+  for (const entry of Object.values(dict.static || {})) {
+    if (entry?.en && entry?.tw) add(entry.en, entry.tw);
+  }
+
+  itemIndexCache.set(dict, { itemsRef: dict.items, staticRef: dict.static, index });
+  return index;
+}
+
+export function translateItemSearchLabel(text, dict) {
+  if (typeof text !== 'string' || !dict) return null;
+  const rawKey = normalizeLookupKey(text);
+  if (!rawKey) return null;
+  const index = buildItemLookupIndex(dict);
+  if (index.has(rawKey)) return index.get(rawKey);
+
+  const parenMatch = /^(.+?)\s+\(([^()]+)\)$/.exec(rawKey);
+  let baseKey = rawKey;
+  let suffixTw = '';
+  if (parenMatch) {
+    const candidateBase = parenMatch[1].trim();
+    const inner = parenMatch[2].trim();
+    if (inner === 'legacy') {
+      baseKey = candidateBase;
+      suffixTw = ' (舊版)';
+    } else {
+      const innerTw = index.get(inner) || index.get(`${inner} map`);
+      if (innerTw) {
+        baseKey = candidateBase;
+        suffixTw = ` (${innerTw})`;
+      }
+    }
+    if (suffixTw && index.has(baseKey)) {
+      return `${index.get(baseKey)}${suffixTw}`;
+    }
+  }
+
+  const words = baseKey.split(' ');
+  for (let i = 1; i < words.length; i++) {
+    const twLeft = index.get(words.slice(0, i).join(' '));
+    const twRight = index.get(words.slice(i).join(' '));
+    if (twLeft && twRight) {
+      return `${twLeft} ${twRight}${suffixTw}`;
+    }
+  }
+
+  return null;
+}
+
+export function formatSearchOptionLabel(tw, rawEn) {
+  if (typeof tw !== 'string') return '';
+  const cleanTw = tw.trim();
+  if (!cleanTw) return '';
+  const cleanEn = typeof rawEn === 'string' ? rawEn.replace(/\s+/g, ' ').trim() : '';
+  if (!cleanEn || cleanTw.toLowerCase() === cleanEn.toLowerCase()) return cleanTw;
+  return `${cleanTw} (${cleanEn})`;
+}
+
 export function translateUiLabel(text, dict) {
   if (typeof text !== 'string' || !dict) return null;
   const key = normalizeLookupKey(text);
@@ -351,7 +427,7 @@ export function translateUiLabel(text, dict) {
     const unsigned = index.get(key.slice(1));
     if (unsigned) return unsigned.startsWith('#') ? `+${unsigned}` : unsigned;
   }
-  return null;
+  return translateItemSearchLabel(text, dict);
 }
 
 const LISTED_TIME_UNITS = {
