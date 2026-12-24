@@ -21,6 +21,7 @@ import {
   translateItemSearchLabel,
   translateListedTime,
   translateMod,
+  translateStatSearchLabel,
   translateUiLabel
 } from '../core/translator.js';
 
@@ -58,6 +59,11 @@ const NON_SOURCE_CLASSES = [
   'filter-tip'
 ];
 const NON_PRICE_CLASSES = ['price-label', 'currency-text', 'poe2zh-price-eq', 'poe2zh-ui-zh'];
+const BILINGUAL_FILTER_TITLES = new Set(['Item Category', 'Item Rarity']);
+const NON_OPTION_MESSAGES = new Set([
+  'no elements found. consider changing the search query.',
+  'list is empty.'
+]);
 
 const UI_LABEL_SELECTORS = [
   'li[class^="menu-"] a > span',
@@ -782,15 +788,32 @@ function ensureDirectSpan(doc, parent, className) {
   return span;
 }
 
-function isItemSearchDropdownOption(el) {
-  const optEl = el?.closest?.('.multiselect__option');
-  if (!optEl) return false;
+function getSelectableDropdownOption(el) {
+  if (!el || el.classList?.contains('mutate-type')) return null;
+  const optEl = el.closest?.('.multiselect__option');
+  if (!optEl) return null;
   if (
     optEl.classList?.contains('multiselect__option--group') ||
     optEl.classList?.contains('multiselect__option--disabled')
   ) {
-    return false;
+    return null;
   }
+  return optEl;
+}
+
+function isStatFilterDropdownOption(optEl) {
+  return Boolean(optEl.closest?.('.filter-select-mutate') || optEl.querySelector?.('.mutate-type'));
+}
+
+function isBilingualFilterDropdownOption(optEl) {
+  const filterEl = optEl.closest?.('.filter');
+  if (!filterEl) return false;
+  const title = readOriginalLabel(filterEl.querySelector?.('.filter-title'));
+  return BILINGUAL_FILTER_TITLES.has(title);
+}
+
+function isItemSearchDropdownOption(optEl) {
+  if (optEl.querySelector?.('.mutate-type')) return false;
   if (
     optEl.closest?.('.search-advanced-pane') ||
     optEl.closest?.('.filter-select-mutate') ||
@@ -802,9 +825,21 @@ function isItemSearchDropdownOption(el) {
 }
 
 function resolveDropdownOrUiLabel(el, rawText, dict) {
-  if (isItemSearchDropdownOption(el)) {
-    const itemTw = translateItemSearchLabel(rawText, dict);
-    if (itemTw) return formatSearchOptionLabel(itemTw, rawText);
+  const optEl = getSelectableDropdownOption(el);
+  if (optEl) {
+    if (isStatFilterDropdownOption(optEl)) {
+      const statTw = translateStatSearchLabel(rawText, dict);
+      if (statTw) return formatSearchOptionLabel(statTw, rawText);
+    } else if (isBilingualFilterDropdownOption(optEl)) {
+      const normRaw = rawText.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!NON_OPTION_MESSAGES.has(normRaw)) {
+        const uiTw = translateUiLabel(rawText, dict);
+        if (uiTw) return formatSearchOptionLabel(uiTw, rawText);
+      }
+    } else if (isItemSearchDropdownOption(optEl)) {
+      const itemTw = translateItemSearchLabel(rawText, dict);
+      if (itemTw) return formatSearchOptionLabel(itemTw, rawText);
+    }
   }
   return translateUiLabel(rawText, dict);
 }

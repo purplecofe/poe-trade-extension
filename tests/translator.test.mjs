@@ -17,6 +17,7 @@ import {
   translateItemSearchLabel,
   translateListedTime,
   translateMod,
+  translateStatSearchLabel,
   translateUiLabel
 } from '../src/core/translator.js';
 
@@ -389,4 +390,28 @@ test('formatSearchOptionLabel formats bilingual labels, normalizes whitespace, a
   assert.equal(formatSearchOptionLabel('鍛鐵戒指', ''), '鍛鐵戒指');
   assert.equal(formatSearchOptionLabel('   ', 'Iron Ring'), '');
   assert.equal(formatSearchOptionLabel(null, 'Iron Ring'), '');
+});
+
+test('translateStatSearchLabel resolves PoE2 and PoE1 stats and returns null for non-stat labels', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+
+  assert.equal(translateStatSearchLabel('+#% total to Cold Resistance', dict), '+#% 冰冷抗性');
+  assert.equal(translateStatSearchLabel('+# to maximum Life', dict), '+#最大生命');
+  assert.equal(
+    translateStatSearchLabel('Adds Abysses to a Map # use remaining', dict),
+    '在地圖內加入一個深淵\n剩餘#次使用次數'
+  );
+
+  assert.equal(translateStatSearchLabel('+#% total to Cold Resistance', poe1Dict), '+#% 冰冷抗性');
+  assert.equal(translateStatSearchLabel('+# to maximum Life', poe1Dict), '+# 最大生命');
+
+  for (const label of [
+    'No elements found. Consider changing the search query.',
+    'Any',
+    'Rare',
+    'Iron Ring',
+    'Explicit'
+  ]) {
+    assert.equal(translateStatSearchLabel(label, dict), null, `Expected null for "${label}"`);
+  }
 });

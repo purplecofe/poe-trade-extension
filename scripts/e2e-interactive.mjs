@@ -101,7 +101,7 @@ export function buildMockTradeHtml() {
         <div class="filter-group">
           <div class="filter-group-header"><span class="filter-title filter-title-clickable"><span>Type Filters</span></span></div>
           <div class="filter-group-body">
-            <div class="filter"><div class="filter-title">Item Category</div><span class="multiselect__single" id="sel-category">Any</span></div>
+            <div class="filter"><div class="filter-title">Item Category</div><span class="multiselect__single" id="sel-category">Any</span><span class="multiselect__option" id="opt-filter-category"><div><span>Body Armour</span></div></span></div>
             <div class="filter"><div class="filter-title">Item Rarity</div><span class="multiselect__single" id="sel-rarity">Any</span><span class="multiselect__option" id="opt-filter-rare"><div><span>Rare</span></div></span></div>
             <div class="filter"><div class="filter-title">Item Level</div><div class="filter-inputs"><input placeholder="min" /><input placeholder="max" /></div></div>
             <div class="filter"><div class="filter-title">Item Quality</div><div class="filter-inputs"><input placeholder="min" /><input placeholder="max" /></div></div>
@@ -120,7 +120,7 @@ export function buildMockTradeHtml() {
             <div class="filter"><div class="filter-title">Seller Account</div><div class="filter-inputs"><input style="width:150px" placeholder="Enter account name..." /></div></div>
             <div class="filter"><div class="filter-title">Collapse Listings by Account</div><span class="multiselect__single">No</span></div>
             <div class="filter"><div class="filter-title">Listed</div><span class="multiselect__single">Any Time</span></div>
-            <div class="filter"><div class="filter-title">Sale Type</div><span class="multiselect__single">Buyout or Fixed Price</span></div>
+            <div class="filter"><div class="filter-title">Sale Type</div><span class="multiselect__single">Buyout or Fixed Price</span><span class="multiselect__option" id="opt-filter-sale"><div><span>Buyout or Fixed Price</span></div></span></div>
             <div class="filter"><div class="filter-title">Gold Fee</div><div class="filter-inputs"><input placeholder="min" /><input placeholder="max" /></div></div>
             <div class="filter"><div class="filter-title">Buyout Price</div><span class="multiselect__single">Exalted Orb Equivalent</span></div>
           </div>
@@ -812,6 +812,11 @@ async function main() {
         const fOpt = document.getElementById('opt-filter-rare');
         const fDiv = fOpt?.querySelector('div');
         const fSpan = fDiv?.querySelector('span:not(.poe2zh-ui-zh)');
+        const cOpt = document.getElementById('opt-filter-category');
+        const cDiv = cOpt?.querySelector('div');
+        const cSpan = cDiv?.querySelector('span:not(.poe2zh-ui-zh)');
+        const saleOpt = document.getElementById('opt-filter-sale');
+        const saleDiv = saleOpt?.querySelector('div');
         const sOpt = document.getElementById('opt-stat-cold');
         const sDiv = sOpt?.querySelector('div');
         const sSpan = sDiv?.querySelector('span:not(.poe2zh-ui-zh)');
@@ -835,6 +840,9 @@ async function main() {
           filterOuterSrc: fOpt?.getAttribute('data-poe2zh-ui-src') || null,
           filterSpanDisplay: fSpan ? getComputedStyle(fSpan).display : null,
           filterZh: fDiv?.querySelector(':scope > .poe2zh-ui-zh')?.textContent || null,
+          categorySpanDisplay: cSpan ? getComputedStyle(cSpan).display : null,
+          categoryZh: cDiv?.querySelector(':scope > .poe2zh-ui-zh')?.textContent || null,
+          saleZh: saleDiv?.querySelector(':scope > .poe2zh-ui-zh')?.textContent || null,
           statOuterSrc: sOpt?.getAttribute('data-poe2zh-ui-src') || null,
           statSpanDisplay: sSpan ? getComputedStyle(sSpan).display : null,
           statZh: sDiv?.querySelector(':scope > .poe2zh-ui-zh')?.textContent || null,
@@ -890,13 +898,16 @@ async function main() {
     if (
       dOpts?.filterOuterSrc !== null ||
       dOpts?.filterSpanDisplay !== 'none' ||
-      dOpts?.filterZh !== '稀有' ||
+      dOpts?.filterZh !== '稀有 (Rare)' ||
+      dOpts?.categorySpanDisplay !== 'none' ||
+      dOpts?.categoryZh !== '胸甲 (Body Armour)' ||
+      dOpts?.saleZh !== '直購價或定價' ||
       dOpts?.statOuterSrc !== null ||
       dOpts?.statSpanDisplay !== 'none' ||
-      dOpts?.statZh !== '+#% 冰冷抗性' ||
+      dOpts?.statZh !== '+#% 冰冷抗性 (+#% total to Cold Resistance)' ||
       dOpts?.abyssOuterSrc !== null ||
       dOpts?.abyssSpan1Display !== 'none' ||
-      dOpts?.abyssZh !== '在地圖內加入一個深淵\n剩餘#次使用次數' ||
+      dOpts?.abyssZh !== '在地圖內加入一個深淵\n剩餘#次使用次數 (Adds Abysses to a Map # use remaining)' ||
       dOpts?.searchDirect !== '' ||
       dOpts?.searchStrongDisplay !== 'none' ||
       dOpts?.searchZh !== '鍛鐵戒指 (Iron Ring)' ||
@@ -910,7 +921,7 @@ async function main() {
         id: 'BUG-18-DROPDOWN-OPTS',
         severity: 'High',
         area: 'Dropdown Option Localization',
-        detail: `Expected all 3 dropdown option shapes to be Chinese-only in zh mode, got ${JSON.stringify(dOpts)}`
+        detail: `Expected bilingual search/stat/category/rarity options and pure-Chinese groups/other filters in zh mode, got ${JSON.stringify(dOpts)}`
       });
     }
     if (!uiCoverage.additionalTranslated.includes('護甲') || !uiCoverage.additionalTranslated.includes('能量護盾')) {

@@ -20,6 +20,7 @@ const MOD_DOMAINS = [
 const enRegexCache = new Map();
 const uiIndexCache = new WeakMap();
 const itemIndexCache = new WeakMap();
+const statLabelIndexCache = new WeakMap();
 const statTemplateIndexCache = new WeakMap();
 
 const POLARITY_PAIRS = [
@@ -366,6 +367,45 @@ function buildItemLookupIndex(dict) {
 
   itemIndexCache.set(dict, { itemsRef: dict.items, staticRef: dict.static, index });
   return index;
+}
+
+function buildStatLookupIndex(dict) {
+  if (!dict || typeof dict !== 'object') return new Map();
+  const cached = statLabelIndexCache.get(dict);
+  if (cached && cached.statsRef === dict.stats) return cached.index;
+
+  const index = new Map();
+  const add = (en, tw) => {
+    const key = normalizeLookupKey(en);
+    if (key && typeof tw === 'string' && tw.trim() && !index.has(key)) {
+      index.set(key, tw);
+    }
+  };
+
+  for (const entry of Object.values(dict.stats || {})) {
+    if (!entry?.tw) continue;
+    const twClean = stripPoeMarkup(entry.tw);
+    if (entry.en) add(entry.en, twClean);
+    if (Array.isArray(entry.enAlts)) {
+      for (const alt of entry.enAlts) add(alt, twClean);
+    }
+  }
+
+  statLabelIndexCache.set(dict, { statsRef: dict.stats, index });
+  return index;
+}
+
+export function translateStatSearchLabel(text, dict) {
+  if (typeof text !== 'string' || !dict) return null;
+  const key = normalizeLookupKey(text);
+  if (!key) return null;
+  const index = buildStatLookupIndex(dict);
+  if (index.has(key)) return index.get(key);
+  if (key.startsWith('+#')) {
+    const unsigned = index.get(key.slice(1));
+    if (unsigned) return unsigned.startsWith('#') ? `+${unsigned}` : unsigned;
+  }
+  return null;
 }
 
 export function translateItemSearchLabel(text, dict) {

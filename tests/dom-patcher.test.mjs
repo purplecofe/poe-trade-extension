@@ -535,9 +535,12 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
   optStat.appendChild(optStatDiv);
   doc.body.appendChild(optStat);
 
-  // 3. Multi-line stat option: <div><span><strong>Adds Abysses to a Map</strong> </span><span># use remaining</span></div>
+  // 3. Multi-line stat option: <i class="mutate-type">implicit</i><div><span><strong>Adds Abysses to a Map</strong> </span><span># use remaining</span></div>
   const optAbyss = doc.createElement('span');
   optAbyss.className = 'multiselect__option';
+  const abyssTag = doc.createElement('i');
+  abyssTag.className = 'mutate-type';
+  abyssTag.textContent = 'implicit';
   const optAbyssDiv = doc.createElement('div');
   const abyssLine1 = doc.createElement('span');
   const abyssStrong = doc.createElement('strong');
@@ -548,6 +551,7 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
   abyssLine2.textContent = '# use remaining';
   optAbyssDiv.appendChild(abyssLine1);
   optAbyssDiv.appendChild(abyssLine2);
+  optAbyss.appendChild(abyssTag);
   optAbyss.appendChild(optAbyssDiv);
   doc.body.appendChild(optAbyss);
 
@@ -585,11 +589,17 @@ test('patchUiLabels handles nested div>span filter/stat options, multi-line stat
   assert.equal(statTag.querySelector('.poe2zh-ui-zh').textContent, '偽屬性');
   assert.equal(optStat.getAttribute('data-poe2zh-ui-src'), null);
   assert.equal(optStatDiv.getAttribute('data-poe2zh-optdiv-matched'), '1');
-  assert.equal(optStatDiv.querySelector('.poe2zh-ui-zh').textContent, '+#% 冰冷抗性');
+  assert.equal(
+    optStatDiv.querySelector('.poe2zh-ui-zh').textContent,
+    '+#% 冰冷抗性 (+#% total to Cold Resistance)'
+  );
 
   // Multi-line Abyss stat option & multi-line selected title
   assert.equal(optAbyssDiv.getAttribute('data-poe2zh-optdiv-matched'), '1');
-  assert.equal(optAbyssDiv.querySelector('.poe2zh-ui-zh')?.textContent, '在地圖內加入一個深淵\n剩餘#次使用次數');
+  assert.equal(
+    optAbyssDiv.querySelector('.poe2zh-ui-zh')?.textContent,
+    '在地圖內加入一個深淵\n剩餘#次使用次數 (Adds Abysses to a Map # use remaining)'
+  );
   assert.equal(selectedAbyssTitle.getAttribute('data-poe2zh-optdiv-matched'), '1');
   assert.equal(selectedAbyssTitle.querySelector('.poe2zh-ui-zh')?.textContent, '在地圖內加入一個深淵\n剩餘#次使用次數');
 
@@ -898,4 +908,147 @@ test('patchUiLabels translates main.trade__main h3 result counts and teleported 
   assert.equal(heading.querySelector('.poe2zh-ui-zh')?.textContent, '顯示 10 筆結果（共符合 42 筆）');
   assert.equal(labelSpan.getAttribute('data-poe2zh-ui-matched'), '1');
   assert.equal(labelSpan.querySelector('.poe2zh-ui-zh')?.textContent, dict.ui['Search Listed Items']);
+});
+
+test('patchUiLabels formats .filter-select-mutate stat options bilingually while keeping groups, notices, and PoE1 mutate badges pure Chinese', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+  const doc = createMockDom();
+  const mutateWrap = doc.createElement('div');
+  mutateWrap.className = 'multiselect filter-select-mutate';
+
+  const makeOpt = (text, extraClass = '') => {
+    const opt = doc.createElement('span');
+    opt.className = extraClass ? `multiselect__option ${extraClass}` : 'multiselect__option';
+    const div = doc.createElement('div');
+    const span = doc.createElement('span');
+    span.textContent = text;
+    div.appendChild(span);
+    opt.appendChild(div);
+    return { opt, div, span };
+  };
+
+  const statOpt = makeOpt('+# to maximum Life');
+  const groupOpt = makeOpt('Explicit', 'multiselect__option--group');
+  const emptyOpt = makeOpt(
+    'No elements found. Consider changing the search query.',
+    'multiselect__option--disabled'
+  );
+  mutateWrap.appendChild(statOpt.opt);
+  mutateWrap.appendChild(groupOpt.opt);
+  mutateWrap.appendChild(emptyOpt.opt);
+  doc.body.appendChild(mutateWrap);
+
+  patchUiLabels(doc, doc.body, dict, { displayMode: 'zh' });
+
+  assert.equal(statOpt.div.querySelector('.poe2zh-ui-zh')?.textContent, '+#最大生命 (+# to maximum Life)');
+  assert.equal(groupOpt.div.querySelector('.poe2zh-ui-zh')?.textContent, '外顯');
+  assert.equal(
+    emptyOpt.div.querySelector('.poe2zh-ui-zh')?.textContent,
+    dict.ui['No elements found. Consider changing the search query.']
+  );
+
+  const poe1Doc = createMockDom();
+  const poe1Wrap = poe1Doc.createElement('div');
+  poe1Wrap.className = 'multiselect filter-select-mutate';
+  const enchantOpt = poe1Doc.createElement('span');
+  enchantOpt.className = 'multiselect__option';
+  const enchantTag = poe1Doc.createElement('i');
+  enchantTag.className = 'mutate-type';
+  enchantTag.textContent = 'enchant';
+  const enchantDiv = poe1Doc.createElement('div');
+  const enchantSpan = poe1Doc.createElement('span');
+  enchantSpan.textContent = '+# to maximum Life';
+  enchantDiv.appendChild(enchantSpan);
+  enchantOpt.appendChild(enchantTag);
+  enchantOpt.appendChild(enchantDiv);
+  poe1Wrap.appendChild(enchantOpt);
+  poe1Doc.body.appendChild(poe1Wrap);
+
+  patchUiLabels(poe1Doc, poe1Doc.body, poe1Dict, { displayMode: 'zh' });
+
+  assert.equal(enchantTag.querySelector('.poe2zh-ui-zh')?.textContent, '附魔');
+  assert.equal(enchantDiv.querySelector('.poe2zh-ui-zh')?.textContent, '+# 最大生命 (+# to maximum Life)');
+});
+
+test('patchUiLabels formats Item Category and Item Rarity dropdown options bilingually in PoE2 and PoE1 while keeping notices, selected values, and other filters pure Chinese', () => {
+  const poe1Dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/dictionary-poe1.json'), 'utf8'));
+
+  const buildFilterDom = (doc) => {
+    const pane = doc.createElement('div');
+    pane.className = 'search-advanced-pane';
+    doc.body.appendChild(pane);
+
+    const makeFilter = (titleText, selectedText, optionTexts) => {
+      const filter = doc.createElement('div');
+      filter.className = 'filter';
+      const title = doc.createElement('div');
+      title.className = 'filter-title';
+      title.textContent = titleText;
+      filter.appendChild(title);
+
+      let single = null;
+      if (selectedText !== null) {
+        single = doc.createElement('span');
+        single.className = 'multiselect__single';
+        single.textContent = selectedText;
+        filter.appendChild(single);
+      }
+
+      const options = optionTexts.map((text) => {
+        const opt = doc.createElement('span');
+        opt.className = 'multiselect__option';
+        const div = doc.createElement('div');
+        const span = doc.createElement('span');
+        span.textContent = text;
+        div.appendChild(span);
+        opt.appendChild(div);
+        filter.appendChild(opt);
+        return { opt, div, span };
+      });
+
+      pane.appendChild(filter);
+      return { filter, title, single, options };
+    };
+
+    return { makeFilter };
+  };
+
+  const poe2Doc = createMockDom();
+  const { makeFilter } = buildFilterDom(poe2Doc);
+  const category = makeFilter('Item Category', 'Body Armour', [
+    'Body Armour',
+    'Any',
+    'No elements found. Consider changing the search query.'
+  ]);
+  const rarity = makeFilter('Item Rarity', 'Rare', ['Rare', 'Unique (Foil)']);
+  const saleType = makeFilter('Sale Type', null, ['Buyout or Fixed Price']);
+
+  patchUiLabels(poe2Doc, poe2Doc.body, dict, { displayMode: 'zh' });
+
+  assert.equal(category.options[0].div.querySelector('.poe2zh-ui-zh')?.textContent, '胸甲 (Body Armour)');
+  assert.equal(category.options[1].div.querySelector('.poe2zh-ui-zh')?.textContent, '任何 (Any)');
+  assert.equal(
+    category.options[2].div.querySelector('.poe2zh-ui-zh')?.textContent,
+    dict.ui['No elements found. Consider changing the search query.']
+  );
+  assert.equal(category.single.querySelector('.poe2zh-ui-zh')?.textContent, '胸甲');
+
+  assert.equal(rarity.options[0].div.querySelector('.poe2zh-ui-zh')?.textContent, '稀有 (Rare)');
+  assert.equal(rarity.options[1].div.querySelector('.poe2zh-ui-zh')?.textContent, '傳奇 (貼模) (Unique (Foil))');
+  assert.equal(rarity.single.querySelector('.poe2zh-ui-zh')?.textContent, '稀有');
+
+  assert.equal(
+    saleType.options[0].div.querySelector('.poe2zh-ui-zh')?.textContent,
+    dict.ui['Buyout or Fixed Price']
+  );
+
+  const poe1Doc = createMockDom();
+  const poe1Builder = buildFilterDom(poe1Doc);
+  const poe1Category = poe1Builder.makeFilter('Item Category', 'Body Armour', ['Body Armour']);
+  const poe1Rarity = poe1Builder.makeFilter('Item Rarity', 'Rare', ['Rare']);
+
+  patchUiLabels(poe1Doc, poe1Doc.body, poe1Dict, { displayMode: 'zh' });
+
+  assert.equal(poe1Category.options[0].div.querySelector('.poe2zh-ui-zh')?.textContent, '胸甲 (Body Armour)');
+  assert.equal(poe1Rarity.options[0].div.querySelector('.poe2zh-ui-zh')?.textContent, '稀有 (Rare)');
 });
