@@ -105,3 +105,7 @@ tests/           單元測試與 fixtures
 本專案為社群開發的第三方工具，與 Grinding Gear Games 無關，亦未獲其認可。
 
 試裝功能使用 [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding) 與 [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2)，通貨行情來自 [poe.ninja](https://poe.ninja)。
+
+## 授權
+
+本專案的程式碼採用 [MIT 授權](LICENSE)。

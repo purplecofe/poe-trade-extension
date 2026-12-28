@@ -105,3 +105,7 @@ Bookmarks, history, settings and build data stay in your browser. There is no an
 This is a community-made third-party tool. It is not affiliated with or endorsed by Grinding Gear Games.
 
 Item comparison uses [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding) and [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2). Currency rates come from [poe.ninja](https://poe.ninja).
+
+## License
+
+The code in this project is released under the [MIT License](LICENSE).
