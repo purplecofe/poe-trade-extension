@@ -4,6 +4,7 @@ import {
   addBookmark,
   addFolder,
   exportUserData,
+  formatHistoryDisplay,
   moveBookmark,
   removeBookmark,
   removeFolder,
@@ -311,8 +312,9 @@ const CARD_STEPS = ['#19191a', '#202021', '#272728', '#2e2e30'];
 
 // Auto-generated titles read "物品 · 詞綴"; show the two halves separately.
 function splitTitle(title) {
-  const at = title.indexOf(' · ');
-  return at > 0 ? [title.slice(0, at), title.slice(at + 3)] : [title, ''];
+  const safe = typeof title === 'string' ? title : '';
+  const at = safe.indexOf(' · ');
+  return at > 0 ? [safe.slice(0, at), safe.slice(at + 3)] : [safe, ''];
 }
 
 function formatWhen(ts) {
@@ -648,13 +650,13 @@ export function createShadowDrawer({
     }
     const openId = getOpenId(state.history);
     return state.history.map((h, index) => {
-      const [title, detail] = splitTitle(h.title);
       const isOpen = h.id === openId;
+      const { displayTitle, title, sub } = formatHistoryDisplay(h, isOpen);
       return renderRow({
         id: h.id,
         index,
         title,
-        sub: [detail, isOpen ? h.league : ''].filter(Boolean).join('，'),
+        sub,
         side: [typeof h.total === 'number' ? `${h.total} 筆` : '', formatWhen(h.ts)]
           .filter(Boolean)
           .join('，'),
@@ -665,7 +667,7 @@ export function createShadowDrawer({
             onBookmarksChange(
               addBookmark(getBookmarks(), {
                 folderId: DEFAULT_FOLDER_ID,
-                title: h.title,
+                title: displayTitle,
                 league: h.league,
                 queryId: h.queryId,
                 payload: h.payload

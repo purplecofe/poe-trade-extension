@@ -17,7 +17,11 @@ import {
 } from '../core/currency.js';
 import {
   createDefaultBookmarksState,
-  recordHistory
+  isBrokenHistoryTitle,
+  recordHistory,
+  repairBookmarksState,
+  repairHistoryEntry,
+  repairHistoryList
 } from '../core/bookmarks-history.js';
 import {
   UI_LABEL_OVERRIDES,
@@ -53,6 +57,23 @@ const GAME_SOURCES = {
 // Bundled dictionaries stay in Service Worker memory only (never duplicated into chrome.storage.local's 10 MB quota).
 // Holds the in-flight promises, so concurrent callers share one fetch and parse.
 const bundledDictCache = new Map();
+const historyLocks = new Map();
+
+async function withHistoryLock(game, fn) {
+  const prev = historyLocks.get(game);
+  let release;
+  const next = new Promise((resolve) => {
+    release = resolve;
+  });
+  historyLocks.set(game, next);
+  if (prev) await prev;
+  try {
+    return await fn();
+  } finally {
+    if (historyLocks.get(game) === next) historyLocks.delete(game);
+    release();
+  }
+}
 
 async function fetchBundledDictionary(game) {
   const res = await fetch(chrome.runtime.getURL(GAME_SOURCES[game].dictPath));
@@ -364,13 +385,26 @@ async function handleMessage(message) {
   switch (message?.type) {
     case RUNTIME_TYPES.GET_INIT_STATE: {
       await migrateLegacyFullDict();
-      const [settings, dictionary, bookmarks, history] = await Promise.all([
+      const [settings, dictionary, rawBookmarks] = await Promise.all([
         getSettings(),
         getDictionary(game),
-        getBookmarks(game),
-        getHistory(game)
+        getBookmarks(game)
       ]);
-      return { ok: true, settings, dictionary, bookmarks, history };
+      const [bookmarksResult, history] = await Promise.all([
+        repairBookmarksState(rawBookmarks, dictionary),
+        withHistoryLock(game, async () => {
+          const rawHistory = await getHistory(game);
+          const repaired = await repairHistoryList(rawHistory, dictionary);
+          if (repaired.changed) {
+            await chrome.storage.local.set({ [keys.history]: repaired.history });
+          }
+          return repaired.history;
+        })
+      ]);
+      if (bookmarksResult.changed) {
+        await chrome.storage.local.set({ [keys.bookmarks]: bookmarksResult.bookmarksState });
+      }
+      return { ok: true, settings, dictionary, bookmarks: bookmarksResult.bookmarksState, history };
     }
 
     case RUNTIME_TYPES.GET_POPUP_STATE: {
@@ -405,15 +439,29 @@ async function handleMessage(message) {
     }
 
     case RUNTIME_TYPES.ADD_HISTORY: {
-      const current = await getHistory(game);
-      const next = recordHistory(current, message.entry);
-      await chrome.storage.local.set({ [keys.history]: next });
-      return { ok: true, history: next };
+      return withHistoryLock(game, async () => {
+        const current = await getHistory(game);
+        let entry = message.entry;
+        const needsRepair =
+          entry &&
+          (!entry.title ||
+            isBrokenHistoryTitle(entry.title, entry) ||
+            (!entry.payload && typeof entry.queryId === 'string' && entry.queryId.startsWith('H4sI')));
+        if (needsRepair) {
+          const repaired = await repairHistoryEntry(entry, await getDictionary(game));
+          entry = repaired.entry;
+        }
+        const next = recordHistory(current, entry);
+        await chrome.storage.local.set({ [keys.history]: next });
+        return { ok: true, history: next };
+      });
     }
 
     case RUNTIME_TYPES.CLEAR_HISTORY: {
-      await chrome.storage.local.set({ [keys.history]: [] });
-      return { ok: true, history: [] };
+      return withHistoryLock(game, async () => {
+        await chrome.storage.local.set({ [keys.history]: [] });
+        return { ok: true, history: [] };
+      });
     }
 
     case RUNTIME_TYPES.POB_SET_BUILD:

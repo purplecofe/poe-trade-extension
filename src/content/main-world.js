@@ -313,8 +313,16 @@ window.fetch = async function wrappedFetch(input, init) {
   const method = (init?.method || (typeof input === 'object' && input?.method) || 'GET').toUpperCase();
 
   let requestBodyText = null;
-  if (method === 'POST' && matchTradeApiSearch(url) && typeof init?.body === 'string') {
-    requestBodyText = init.body;
+  if (method === 'POST' && matchTradeApiSearch(url)) {
+    if (typeof init?.body === 'string') {
+      requestBodyText = init.body;
+    } else if (typeof Request !== 'undefined' && input instanceof Request) {
+      try {
+        requestBodyText = await input.clone().text();
+      } catch {
+        requestBodyText = null;
+      }
+    }
   }
 
   const response = await originalFetch.apply(this, arguments);
@@ -325,7 +333,7 @@ window.fetch = async function wrappedFetch(input, init) {
     if (response.ok && (isSearch || isFetch)) {
       const cloned = response.clone();
       const json = await cloned.json();
-      if (isSearch && method === 'POST') {
+      if (isSearch && (method === 'POST' || (method === 'GET' && Array.isArray(json?.result)))) {
         handleCapturedSearch(url, requestBodyText, json);
       } else if (isFetch) {
         handleCapturedFetch(url, json);
@@ -359,7 +367,10 @@ XMLHttpRequest.prototype.send = function wrappedSend(body) {
       if (this.status < 200 || this.status >= 300) return;
       const json = safeJsonParse(this.responseText);
       if (!json) return;
-      if (matchTradeApiSearch(meta.url) && meta.method === 'POST') {
+      if (
+        matchTradeApiSearch(meta.url) &&
+        (meta.method === 'POST' || (meta.method === 'GET' && Array.isArray(json?.result)))
+      ) {
         handleCapturedSearch(meta.url, bodyText, json);
       } else if (isTradeApiFetch(meta.url)) {
         handleCapturedFetch(meta.url, json);

@@ -10,10 +10,20 @@ import {
   openTradeSearch
 } from '../core/protocol.js';
 import { getCurrencyTargetCycle } from '../core/currency.js';
-import { detectLeagueFromUrl, detectSearchSlugFromUrl, resolveTradeGame } from '../core/trade-site.js';
+import {
+  detectLeagueFromUrl,
+  detectSearchSlugFromUrl,
+  parseTradePageUrl,
+  resolveTradeGame
+} from '../core/trade-site.js';
 import { extractActiveFilters } from '../core/highlighter.js';
 import { buildBilingualSearchPayload, normalizeFetchedEntry } from '../core/translator.js';
-import { summarizeQueryTitle } from '../core/bookmarks-history.js';
+import {
+  decodeTradeQuerySlug,
+  repairBookmarksState,
+  repairHistoryList,
+  summarizeQueryTitle
+} from '../core/bookmarks-history.js';
 import {
   applyDisplayClasses,
   applyTierSelectChange,
@@ -182,11 +192,21 @@ async function init() {
     await repatched;
   }
 
+  let lastUrl = window.location.href;
+
   async function recordSearch(search) {
     lastCapturedSearch = search;
     const res = await send(RUNTIME_TYPES.ADD_HISTORY, { entry: search });
-    if (res?.ok) history = res.history;
-    drawer.update({ currentSearch: search, history });
+    if (res?.ok) {
+      history = res.history;
+      if (search?.queryId && lastCapturedSearch === search) {
+        const merged = history.find(
+          (item) => item.league === search.league && item.queryId === search.queryId
+        );
+        if (merged) lastCapturedSearch = merged;
+      }
+    }
+    drawer.update({ currentSearch: lastCapturedSearch, history });
   }
 
   function postToMainWorld(type, payload) {
@@ -201,11 +221,18 @@ async function init() {
     game: currentGame,
     onSettingsChange: changeSettings,
     onBookmarksChange: async (nextBookmarks, importedHistory = null) => {
-      bookmarks = nextBookmarks;
-      await send(RUNTIME_TYPES.SAVE_BOOKMARKS, { bookmarks });
       if (Array.isArray(importedHistory)) {
-        await chrome.storage.local.set({ [gameKeys.history]: importedHistory });
-        history = importedHistory;
+        const [repairedBookmarks, repairedHistory] = await Promise.all([
+          repairBookmarksState(nextBookmarks, dictionary),
+          repairHistoryList(importedHistory, dictionary)
+        ]);
+        bookmarks = repairedBookmarks.bookmarksState;
+        history = repairedHistory.history;
+        await send(RUNTIME_TYPES.SAVE_BOOKMARKS, { bookmarks });
+        await chrome.storage.local.set({ [gameKeys.history]: history });
+      } else {
+        bookmarks = nextBookmarks;
+        await send(RUNTIME_TYPES.SAVE_BOOKMARKS, { bookmarks });
       }
       drawer.update({ bookmarks, history });
     },
@@ -348,11 +375,13 @@ async function init() {
   drawer.update({ settings, bookmarks, history, currentLeague });
 
   async function handleUrlChange(urlString = window.location.href) {
+    lastUrl = urlString;
     const nextLeague = detectLeagueFromUrl(urlString);
     if (nextLeague !== currentLeague) {
       await refreshRates(nextLeague);
     }
 
+    const parsedUrl = parseTradePageUrl(urlString);
     const slugInfo = detectSearchSlugFromUrl(urlString);
     if (
       slugInfo &&
@@ -361,13 +390,35 @@ async function init() {
         lastCapturedSearch.league !== slugInfo.league)
     ) {
       if (!chrome.runtime?.id) return;
+      const decoded = await decodeTradeQuerySlug(slugInfo.queryId);
+      if (!chrome.runtime?.id) return;
+      if (
+        lastCapturedSearch &&
+        lastCapturedSearch.queryId === slugInfo.queryId &&
+        lastCapturedSearch.league === slugInfo.league
+      ) {
+        return;
+      }
+      const isExchange = parsedUrl?.tab === 'exchange' || Boolean(decoded?.isExchange);
+      const payload = !isExchange && decoded?.replayPayload ? decoded.replayPayload : null;
+      const title = decoded?.summaryPayload
+        ? summarizeQueryTitle(decoded.summaryPayload, dictionary)
+        : isExchange
+          ? '通貨市集'
+          : '市集搜尋';
+      if (decoded?.summaryPayload && !isExchange) {
+        activeFilters = extractActiveFilters(decoded.summaryPayload);
+      }
       await recordSearch({
         league: slugInfo.league,
         queryId: slugInfo.queryId,
         total: null,
-        payload: null,
-        title: `${slugInfo.league} · ${slugInfo.queryId.slice(0, 12)}`
+        payload,
+        title
       });
+      if (decoded?.summaryPayload && !isExchange) {
+        await repatchRows();
+      }
     }
   }
 
@@ -422,13 +473,22 @@ async function init() {
     const { type, payload } = event.data;
 
     if (type === BRIDGE_TYPES.SEARCH_CAPTURED && payload) {
-      activeFilters = extractActiveFilters(payload.payload);
+      let summaryPayload = payload.payload || null;
+      let searchPayload = payload.payload || null;
+      if (!searchPayload && payload.queryId) {
+        const decoded = await decodeTradeQuerySlug(payload.queryId);
+        if (decoded) {
+          summaryPayload = decoded.summaryPayload;
+          searchPayload = decoded.replayPayload;
+        }
+      }
+      activeFilters = extractActiveFilters(summaryPayload);
       await recordSearch({
         league: payload.league,
         queryId: payload.queryId,
         total: payload.total,
-        payload: payload.payload,
-        title: summarizeQueryTitle(payload.payload, dictionary)
+        payload: searchPayload,
+        title: summarizeQueryTitle(summaryPayload, dictionary)
       });
       if (payload.league && payload.league !== currentLeague) {
         await refreshRates(payload.league);
@@ -517,7 +577,6 @@ async function init() {
 
   // Debounced MutationObserver for SPA dynamic results, dropdown switches & static UI labels
   let patchScheduled = false;
-  let lastUrl = window.location.href;
   const OWN_NODES =
     '.poe2zh-ui-zh, .poe2zh-mod-zh, .poe2zh-item-zh, .poe2zh-add-zh, .poe2zh-req-zh, .poe2zh-price-eq, .poe2zh-weight-badge, .poe2zh-tier-wrap, .poe2zh-tier-select, .poe2zh-copy-item, .poe2zh-pob-compare, .poe2zh-qf-wrap, .poe2zh-qf-btn';
   const isOwnNode = (node) => node.nodeType === 1 && node.matches(OWN_NODES);
